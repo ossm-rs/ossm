@@ -290,7 +290,7 @@ where
     }
 
     pub fn status(&self) -> Status<K> {
-        let patterns = self.supervisor.patterns;
+        let patterns = &self.supervisor.patterns;
         Status {
             mode: self.supervisor.current(),
             engine: patterns.phase(),

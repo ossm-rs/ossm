@@ -210,7 +210,7 @@ where
     pub fn init<L: ModeList<K>>(
         &'static self,
         modes: Modes<K, L>,
-        patterns: &'static PatternSender,
+        patterns: PatternSender,
     ) -> (ModeRunner<K, L>, Remotes<K>) {
         let mut registered = heapless::Vec::new();
         modes.list.keys(&mut |key| {
@@ -249,11 +249,14 @@ pub(crate) struct Supervisor<K> {
     /// entered, so `current` is not mistaken for where the machine stays.
     pub(crate) leaving: AtomicBool,
     pub(crate) inputs: Inputs,
+    /// Owned here so nothing outside the supervisor can command the
+    /// engine: modes borrow it through [`Patterns`](crate::Patterns), and
+    /// remotes only read engine status through a
+    /// [`RemoteHandle`](crate::RemoteHandle).
+    ///
     /// Temporary: the supervisor knows nothing about patterns once the
     /// patterns mode creates its engine on entry and drops it on exit.
-    /// Until then it passes this to the patterns mode and to
-    /// [`RemoteHandle::status`](crate::RemoteHandle::status).
-    pub(crate) patterns: &'static PatternSender,
+    pub(crate) patterns: PatternSender,
     registered: heapless::Vec<K, MAX_MODES>,
 }
 
@@ -293,7 +296,7 @@ where
     /// the supervisor makes the motor safe and waits for the next request.
     pub async fn run(self, motion: MotionSender, patterns: PatternRunner) -> ! {
         let supervisor = self.supervisor;
-        let ctx = ModeCtx::new(motion, patterns, supervisor.patterns, &supervisor.inputs);
+        let ctx = ModeCtx::new(motion, patterns, &supervisor.patterns, &supervisor.inputs);
         let mut mode = supervisor.current();
 
         loop {
