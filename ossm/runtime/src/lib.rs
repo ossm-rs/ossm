@@ -22,8 +22,8 @@ use pattern_engine::{PatternEngine, PatternSender};
 use static_cell::StaticCell;
 
 pub use modes::{
-    Input, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput, Patterns, Received,
-    SupervisorCell, patterns,
+    Input, LostEvent, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput, Patterns,
+    Received, RemoteLost, SupervisorCell, patterns,
 };
 
 pub mod platform;

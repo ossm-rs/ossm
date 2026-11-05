@@ -1,8 +1,8 @@
-use embassy_futures::select::select;
+use embassy_futures::select::select3;
 use embassy_time::Delay;
 use pattern_engine::{AnyPattern, PatternEvent, PatternUpdate};
 
-use crate::{Input, Motion, PatternInput, Patterns, Received};
+use crate::{Input, Motion, PatternInput, Patterns, Received, RemoteLost};
 
 /// Keys for the modes OSSM firmware registers, besides the built-in
 /// [`Idle`](crate::ModeKey::Idle).
@@ -17,6 +17,7 @@ pub async fn patterns(
     motion: Motion<'_>,
     engine: Patterns<'_>,
     remote_input: Input<'_, PatternInput>,
+    remote_lost: RemoteLost<'_>,
 ) {
     let forward_remote_input = async {
         loop {
@@ -35,9 +36,19 @@ pub async fn patterns(
             }
         }
     };
-    select(
+    // Losing a remote pauses, so the user can pick up where they left off
+    // once it reconnects.
+    let pause_on_remote_lost = async {
+        loop {
+            let lost = remote_lost.next().await;
+            engine.send(PatternEvent::Pause);
+            lost.handled();
+        }
+    };
+    select3(
         engine.run(&motion, AnyPattern::all_builtin(), Delay),
         forward_remote_input,
+        pause_on_remote_lost,
     )
     .await;
 }
