@@ -1238,8 +1238,10 @@ dependencies = [
  "embassy-time",
  "esp-radio",
  "log",
+ "modes",
  "pattern-engine",
  "portable-atomic",
+ "static_cell",
  "zerocopy",
 ]
 
