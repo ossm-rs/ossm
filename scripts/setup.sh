@@ -5,9 +5,14 @@
 # Run it as-is, or read it and run each step yourself. Every step checks first
 # and skips what's already done, so it's safe to re-run. Versions come from
 # toolchain-versions.json.
+#
+# The pinned tools go in .tools/ in this repo rather than ~/.cargo/bin, so
+# they don't clash with other projects. The just recipes put .tools/bin first
+# on PATH.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+PATH="$PWD/.tools/bin:$PATH"
 
 # Prints a command, then runs it.
 run() {
@@ -40,14 +45,15 @@ echo "jq: $(jq --version)"
 #    instead of compiling them, at the version in toolchain-versions.json. If no
 #    prebuilt binary matches your platform, it compiles from source instead,
 #    which is slower but still works. This runs binstall's own installer from
-#    the pinned release. `cargo-binstall -V` prints e.g. "1.29.0".
+#    the pinned release, pointed at .tools. `cargo-binstall -V` prints e.g.
+#    "1.29.0".
 expected="$(jq -er '."cargo-binstall"' toolchain-versions.json)"
-installed="$(cargo-binstall -V 2>/dev/null || true)"
+installed="$(.tools/bin/cargo-binstall -V 2>/dev/null || true)"
 if [ "$installed" = "$expected" ]; then
     echo "cargo-binstall: $installed"
 else
     curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$expected/install-from-binstall-release.sh" \
-        | run env BINSTALL_VERSION="$expected" sh
+        | run env BINSTALL_VERSION="$expected" CARGO_HOME="$PWD/.tools" sh
 fi
 
 # 4. just, the command runner for the build recipes.
@@ -60,11 +66,11 @@ fi
 # 5. espup, which installs the ESP Rust toolchain, at the version in
 #    toolchain-versions.json. `espup --version` prints e.g. "espup 0.17.1".
 expected="$(jq -er '.espup' toolchain-versions.json)"
-installed="$(espup --version 2>/dev/null | awk '{ print $NF }' || true)"
+installed="$(.tools/bin/espup --version 2>/dev/null | awk '{ print $NF }' || true)"
 if [ "$installed" = "$expected" ]; then
     echo "espup: $installed"
 else
-    run cargo binstall espup --locked --version "$expected"
+    run cargo binstall espup --locked --version "$expected" --root .tools
 fi
 
 # 6. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
@@ -80,17 +86,17 @@ else
     if [ -n "$installed" ]; then
         echo "Replacing +esp $installed with $expected"
     fi
-    run espup install --toolchain-version "$expected" --targets esp32,esp32s3
+    run .tools/bin/espup install --toolchain-version "$expected" --targets esp32,esp32s3
 fi
 
 # 7. espflash, for flashing firmware to the board, at the version in
 #    toolchain-versions.json. `espflash --version` prints e.g. "espflash 4.3.0".
 expected="$(jq -er '.espflash' toolchain-versions.json)"
-installed="$(espflash --version 2>/dev/null | awk '{ print $NF }' || true)"
+installed="$(.tools/bin/espflash --version 2>/dev/null | awk '{ print $NF }' || true)"
 if [ "$installed" = "$expected" ]; then
     echo "espflash: $installed"
 else
-    run cargo binstall espflash --locked --version "$expected"
+    run cargo binstall espflash --locked --version "$expected" --root .tools
 fi
 
 # 8. Check the result. Doctor also checks the web simulator tools, which this

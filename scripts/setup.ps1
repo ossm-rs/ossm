@@ -6,8 +6,13 @@
 # Run it as-is, or read it and run each step yourself. Every step checks first
 # and skips what's already done, so it's safe to re-run. Versions come from
 # toolchain-versions.json.
+#
+# The pinned tools go in .tools\ in this repo rather than ~\.cargo\bin, so
+# they don't clash with other projects. The just recipes put .tools\bin first
+# on PATH.
 
 Set-Location (Split-Path -Parent $PSScriptRoot)
+$env:PATH = (Join-Path (Get-Location) ".tools\bin") + ";" + $env:PATH
 
 # Prints a command, then runs it. Stops the script if the command fails.
 function Run {
@@ -45,14 +50,17 @@ $versions = Get-Content toolchain-versions.json -Raw | ConvertFrom-Json
 #    instead of compiling them, at the version in toolchain-versions.json. If no
 #    prebuilt binary matches your platform, it compiles from source instead,
 #    which is slower but still works. This runs binstall's own installer from
-#    the pinned release. `cargo-binstall -V` prints e.g. "1.29.0".
+#    the pinned release, pointed at .tools. `cargo-binstall -V` prints e.g.
+#    "1.29.0".
 $expected = $versions.'cargo-binstall'
-$installed = if (Has cargo-binstall) { @(& cargo-binstall -V)[0] } else { "" }
+$binstall = ".tools\bin\cargo-binstall.exe"
+$installed = if (Test-Path $binstall) { @(& $binstall -V)[0] } else { "" }
 if ($installed -eq $expected) {
     Write-Host "cargo-binstall: $installed"
 } else {
     $installer = "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$expected/install-from-binstall-release.ps1"
-    Run powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:BINSTALL_VERSION = '$expected'; Invoke-Expression (Invoke-WebRequest -UseBasicParsing '$installer').Content"
+    $tools = Join-Path (Get-Location) ".tools"
+    Run powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:BINSTALL_VERSION = '$expected'; `$env:CARGO_HOME = '$tools'; Invoke-Expression (Invoke-WebRequest -UseBasicParsing '$installer').Content"
 }
 
 # 3. just, the command runner for the build recipes.
@@ -65,11 +73,12 @@ if (Has just) {
 # 4. espup, which installs the ESP Rust toolchain, at the version in
 #    toolchain-versions.json. `espup --version` prints e.g. "espup 0.17.1".
 $expected = $versions.espup
-$installed = if (Has espup) { (@(& espup --version)[0] -split '\s+')[-1] } else { "" }
+$espup = ".tools\bin\espup.exe"
+$installed = if (Test-Path $espup) { (@(& $espup --version)[0] -split '\s+')[-1] } else { "" }
 if ($installed -eq $expected) {
     Write-Host "espup: $installed"
 } else {
-    Run cargo binstall espup --locked --version $expected
+    Run cargo binstall espup --locked --version $expected --root .tools
 }
 
 # 5. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
@@ -85,17 +94,18 @@ if ($installed -eq $expected) {
     Write-Host "+esp: $installed"
 } else {
     if ($installed) { Write-Host "Replacing +esp $installed with $expected" }
-    Run espup install --toolchain-version $expected --targets esp32,esp32s3
+    Run $espup install --toolchain-version $expected --targets esp32,esp32s3
 }
 
 # 6. espflash, for flashing firmware to the board, at the version in
 #    toolchain-versions.json. `espflash --version` prints e.g. "espflash 4.3.0".
 $expected = $versions.espflash
-$installed = if (Has espflash) { (@(& espflash --version)[0] -split '\s+')[-1] } else { "" }
+$espflash = ".tools\bin\espflash.exe"
+$installed = if (Test-Path $espflash) { (@(& $espflash --version)[0] -split '\s+')[-1] } else { "" }
 if ($installed -eq $expected) {
     Write-Host "espflash: $installed"
 } else {
-    Run cargo binstall espflash --locked --version $expected
+    Run cargo binstall espflash --locked --version $expected --root .tools
 }
 
 # 7. Check the result. Doctor also checks the web simulator tools, which this

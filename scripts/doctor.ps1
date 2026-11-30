@@ -1,3 +1,7 @@
+# scripts\setup.ps1 installs the pinned tools in .tools\bin, which the just
+# recipes put first on PATH. Do the same here so running this directly agrees.
+$env:PATH = (Join-Path (Split-Path -Parent $PSScriptRoot) ".tools\bin") + ";" + $env:PATH
+
 $ok = $true
 
 function Get-ToolVersion($cmd) {
@@ -42,7 +46,8 @@ function Get-PinnedVersion($name, $key) {
     $version
 }
 
-# Tools scripts\setup.ps1 installs at the version toolchain-versions.json pins.
+# Tools scripts\setup.ps1 installs in .tools\bin at the version
+# toolchain-versions.json pins.
 # `<tool> --version` prints e.g. "espflash 4.3.0".
 function CheckPinned($name, $reason) {
     $expected = Get-PinnedVersion $name $name
@@ -63,22 +68,10 @@ function CheckPinned($name, $reason) {
     }
 
     if (-not $installed) { $installed = "unknown version" }
-    $found = (Get-Command $name).Source
-    $foundDir = Split-Path -Parent $found
-    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
-    $cargoBin = Join-Path $cargoHome "bin"
     Write-Host "  x " -ForegroundColor Red -NoNewline
     Write-Host ("{0,-12} {1}" -f $name, "$installed found, toolchain-versions.json pins $expected")
-    Write-Host "      found at $found"
-    # scripts\setup.ps1 installs with cargo, which only helps if cargo's copy is
-    # the one on PATH.
-    if ($foundDir -eq $cargoBin) {
-        Write-Host "      run: $install"
-    } else {
-        Write-Host "      this one was installed by something other than cargo (e.g. a package"
-        Write-Host "      manager); update it there, or run $install"
-        Write-Host "      and put $cargoBin ahead of $foundDir on PATH"
-    }
+    Write-Host "      found at $((Get-Command $name).Source)"
+    Write-Host "      run: $install"
     $script:ok = $false
 }
 

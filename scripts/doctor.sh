@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# scripts/setup.sh installs the pinned tools in .tools/bin, which the just
+# recipes put first on PATH. Do the same here so running this directly agrees.
+PATH="$(cd "$(dirname "$0")/.." && pwd)/.tools/bin:$PATH"
+
 ok=true
 
 version() {
@@ -39,10 +43,11 @@ pinned_version() {
     fi
 }
 
-# Tools scripts/setup.sh installs at the version toolchain-versions.json pins.
+# Tools scripts/setup.sh installs in .tools/bin at the version
+# toolchain-versions.json pins.
 # `<tool> --version` prints e.g. "espflash 4.3.0".
 check_pinned() {
-    local installed found cargo_bin
+    local installed
     pinned_version "$1" "$1" || return 0
     if ! command -v "$1" &>/dev/null; then
         printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "$2 (run: scripts/setup.sh)"
@@ -56,19 +61,9 @@ check_pinned() {
         return
     fi
 
-    found="$(command -v "$1")"
-    cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
     printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "${installed:-unknown version} found, toolchain-versions.json pins $pinned"
-    printf '      found at %s\n' "$found"
-    # scripts/setup.sh installs with cargo, which only helps if cargo's copy is
-    # the one on PATH.
-    if [ "$(dirname "$found")" = "$cargo_bin" ]; then
-        printf '      run: scripts/setup.sh\n'
-    else
-        printf '      this one was installed by something other than cargo (e.g. a nix devshell or\n'
-        printf '      package manager); update it there, or run scripts/setup.sh\n'
-        printf '      and put %s ahead of %s on PATH\n' "$cargo_bin" "$(dirname "$found")"
-    fi
+    printf '      found at %s\n' "$(command -v "$1")"
+    printf '      run: scripts/setup.sh\n'
     ok=false
 }
 

@@ -189,6 +189,8 @@ Features are optional higher-level capabilities built on top of the core motion 
 
    It's safe to re-run, and it's also the step-by-step guide: each step is commented, so you can read it and run the steps yourself instead. It installs the Rust tools with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall), which downloads prebuilt binaries rather than compiling them.
 
+   The tools it pins go in `.tools/` inside the repo, so they don't clash with other projects. The `just` recipes and the Nix devshell put `.tools/bin` on PATH; anywhere else, run them as `.tools/bin/espflash`.
+
    `toolchain-versions.json` pins the tools no ecosystem file covers, and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
 
 3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
