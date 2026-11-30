@@ -95,9 +95,6 @@
 
             rustup
 
-            espup
-            espflash
-
             wasmBindgenCli
             binaryen
 
@@ -135,16 +132,28 @@
               rustup +stable target add wasm32-unknown-unknown
             fi
 
-            # The ESP Rust toolchain is too large/custom to package in Nix; espup
-            # downloads it on demand. Prompt the user to run it once if missing.
-            if [ ! -f "$HOME/export-esp.sh" ] || ! cargo +esp --version >/dev/null 2>&1; then
-              cat <<'EOF'
-
-ESP toolchain not installed. Run once:
-    espup install --export-file "$HOME/export-esp.sh"
-
-EOF
+            # The ESP tools aren't packaged here. scripts/setup.sh installs them at
+            # the versions in toolchain-versions.json, the same as on any host:
+            # espup and espflash in .tools/bin, and the +esp toolchain via espup.
+            # Put .tools/bin first, as the just recipes do, and say when anything
+            # is missing or at the wrong version.
+            root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+            export PATH="$root/.tools/bin:$PATH"
+            versions="$root/toolchain-versions.json"
+            stale=""
+            # rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
+            if [ "$(rustc +esp --version 2>/dev/null | sed -n 's/.*(\([0-9][0-9.]*\))$/\1/p')" != "$(jq -r '."esp-toolchain"' "$versions")" ]; then
+              stale="$stale +esp"
             fi
+            for tool in espup espflash; do
+              if [ "$("$root/.tools/bin/$tool" --version 2>/dev/null | awk '{ print $NF }')" != "$(jq -r --arg t "$tool" '.[$t]' "$versions")" ]; then
+                stale="$stale $tool"
+              fi
+            done
+            if [ -n "$stale" ]; then
+              printf '\nNot at the versions in toolchain-versions.json:%s\nRun scripts/setup.sh to install them.\n\n' "$stale"
+            fi
+            unset root versions stale tool
           '';
         };
       });

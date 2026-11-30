@@ -191,6 +191,8 @@ Features are optional higher-level capabilities built on top of the core motion 
 
    The tools it pins go in `.tools/` inside the repo, so they don't clash with other projects. The `just` recipes and the Nix devshell put `.tools/bin` on PATH; anywhere else, run them as `.tools/bin/espflash`.
 
+   If you use Nix, `nix develop` (or direnv) provides the other tools and tells you when to run the setup script.
+
    `toolchain-versions.json` pins the tools no ecosystem file covers, and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
 
 3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
