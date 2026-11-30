@@ -22,7 +22,7 @@ That's it - skip to [Running the Simulator](#running-the-simulator).
 
 ### Option 2: On your machine
 
-Install [Rust](https://rustup.rs/) and [Node.js](https://nodejs.org/) at the major version in `.nvmrc`. On macOS and Linux, also install [jq](https://jqlang.org/download/). Then run the setup script, which installs everything else, including the WASM target, a `wasm-bindgen` CLI that matches the bindings' `Cargo.lock`, `wasm-opt`, pnpm and the simulator's dependencies:
+Install [Rust](https://rustup.rs/) and either [fnm](https://github.com/Schniz/fnm) / [nvm](https://github.com/nvm-sh/nvm) or [Node.js](https://nodejs.org/) at the major version in `.nvmrc`. On macOS and Linux, also install [jq](https://jqlang.org/download/). Then run the setup script, which installs everything else, including the WASM target, a `wasm-bindgen` CLI that matches the bindings' `Cargo.lock`, `wasm-opt`, pnpm and the simulator's dependencies:
 
 ```sh
 scripts/setup.sh                                               # macOS, Linux

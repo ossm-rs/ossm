@@ -142,16 +142,30 @@ else
     run cargo binstall wasm-opt --locked --version "$expected" --root .tools
 fi
 
-# 11. Node, at the major version in .nvmrc. This script doesn't install Node for
-#     you: use a version manager such as nvm (`nvm install`) or fnm (`fnm
-#     install`), which read .nvmrc, or https://nodejs.org. `node --version`
-#     prints e.g. "v24.11.1".
+# 11. Node, at the major version in .nvmrc. If you use fnm or nvm, this installs
+#     that version with it (both read .nvmrc). Otherwise install it yourself,
+#     e.g. from https://nodejs.org. `node --version` prints e.g. "v24.11.1".
 expected="$(tr -d '[:space:]' < .nvmrc)"
 installed="$(node --version 2>/dev/null | sed 's/^v//' || true)"
 if [ "${installed%%.*}" != "$expected" ]; then
-    echo "Install Node $expected for the web simulator (found: ${installed:-none})," >&2
-    echo "e.g. with \`nvm install\` or \`fnm install\`, then re-run this script." >&2
-    exit 1
+    nvm_sh="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
+    if command -v fnm &>/dev/null; then
+        run fnm install
+        eval "$(fnm env --shell bash)"
+        fnm use >/dev/null
+    elif [ -s "$nvm_sh" ]; then
+        # nvm is a shell function, and its script fails under `set -u`.
+        set +u
+        . "$nvm_sh"
+        run nvm install
+        set -u
+    else
+        echo "Install Node $expected for the web simulator (found: ${installed:-none})," >&2
+        echo "e.g. with fnm or nvm, then re-run this script." >&2
+        exit 1
+    fi
+    installed="$(node --version | sed 's/^v//')"
+    echo "Installed Node $installed. In your own shell, run \`fnm use\` or \`nvm use\` to switch to it."
 fi
 echo "node: $installed"
 

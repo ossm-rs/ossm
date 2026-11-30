@@ -154,16 +154,25 @@ if ($installed -eq $binaryen) {
     Run cargo binstall wasm-opt --locked --version $expected --root .tools
 }
 
-# 10. Node, at the major version in .nvmrc. This script doesn't install Node for
-#     you: use a version manager such as fnm (`fnm install`) or nvm-windows, or
-#     https://nodejs.org. `node --version` prints e.g. "v24.11.1".
+# 10. Node, at the major version in .nvmrc. If you use fnm, this installs that
+#     version with it (fnm reads .nvmrc). Otherwise install it yourself, e.g.
+#     from https://nodejs.org. nvm-windows isn't used here: it doesn't read
+#     .nvmrc and switching versions needs admin rights. `node --version` prints
+#     e.g. "v24.11.1".
 $expected = (Get-Content .nvmrc -Raw).Trim()
 $installed = if (Has node) { (@(& node --version)[0]) -replace '^v', '' } else { "" }
 if ($installed.Split('.')[0] -ne $expected) {
-    if (-not $installed) { $installed = "none" }
-    Write-Host "Install Node $expected for the web simulator (found: $installed)," -ForegroundColor Red
-    Write-Host "e.g. with ``fnm install``, then re-run this script." -ForegroundColor Red
-    exit 1
+    if (-not (Has fnm)) {
+        if (-not $installed) { $installed = "none" }
+        Write-Host "Install Node $expected for the web simulator (found: $installed)," -ForegroundColor Red
+        Write-Host "e.g. with fnm, then re-run this script." -ForegroundColor Red
+        exit 1
+    }
+    Run fnm install
+    fnm env --shell powershell | Out-String | Invoke-Expression
+    fnm use | Out-Null
+    $installed = (@(& node --version)[0]) -replace '^v', ''
+    Write-Host "Installed Node $installed. In your own shell, run ``fnm use`` to switch to it."
 }
 Write-Host "node: $installed"
 
