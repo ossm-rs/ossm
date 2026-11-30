@@ -18,7 +18,6 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  ESPFLASH_VERSION: "4.3.0"
 
 jobs:
   build:
@@ -49,11 +48,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || '' }}
 
-      - name: Read ESP toolchain version
+      - name: Read pinned versions
         shell: bash
         run: |
-          version="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
-          echo "ESP_TOOLCHAIN_VERSION=$version" >> "$GITHUB_ENV"
+          esp_toolchain="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
+          espflash="$(jq -er '.espflash' toolchain-versions.json)"
+          echo "ESP_TOOLCHAIN_VERSION=$esp_toolchain" >> "$GITHUB_ENV"
+          echo "ESPFLASH_VERSION=$espflash" >> "$GITHUB_ENV"
 
       - uses: esp-rs/xtensa-toolchain@v1.5
         with:

@@ -57,11 +57,14 @@ else
     run cargo binstall just --locked
 fi
 
-# 5. espup, which installs the ESP Rust toolchain.
-if command -v espup &>/dev/null; then
-    echo "espup: $(espup --version)"
+# 5. espup, which installs the ESP Rust toolchain, at the version in
+#    toolchain-versions.json. `espup --version` prints e.g. "espup 0.17.1".
+expected="$(jq -er '.espup' toolchain-versions.json)"
+installed="$(espup --version 2>/dev/null | awk '{ print $NF }' || true)"
+if [ "$installed" = "$expected" ]; then
+    echo "espup: $installed"
 else
-    run cargo binstall espup --locked
+    run cargo binstall espup --locked --version "$expected"
 fi
 
 # 6. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
@@ -80,11 +83,14 @@ else
     run espup install --toolchain-version "$expected" --targets esp32,esp32s3
 fi
 
-# 7. espflash, for flashing firmware to the board.
-if command -v espflash &>/dev/null; then
-    echo "espflash: $(espflash --version)"
+# 7. espflash, for flashing firmware to the board, at the version in
+#    toolchain-versions.json. `espflash --version` prints e.g. "espflash 4.3.0".
+expected="$(jq -er '.espflash' toolchain-versions.json)"
+installed="$(espflash --version 2>/dev/null | awk '{ print $NF }' || true)"
+if [ "$installed" = "$expected" ]; then
+    echo "espflash: $installed"
 else
-    run cargo binstall espflash --locked
+    run cargo binstall espflash --locked --version "$expected"
 fi
 
 # 8. Check the result. Doctor also checks the web simulator tools, which this

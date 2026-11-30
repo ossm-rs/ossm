@@ -29,17 +29,64 @@ function CheckOptional($name, $reason) {
     }
 }
 
-# +esp should be the version pinned in toolchain-versions.json, so check the
-# version, not just presence.
-function CheckEspToolchain() {
-    $versions = Join-Path (Split-Path -Parent $PSScriptRoot) "toolchain-versions.json"
-    $expected = try { (Get-Content $versions -Raw -ErrorAction Stop | ConvertFrom-Json).'esp-toolchain' } catch { $null }
-    if (-not $expected) {
+# The version toolchain-versions.json pins for $key, or $null after reporting
+# a failed check named $name.
+function Get-PinnedVersion($name, $key) {
+    $path = Join-Path (Split-Path -Parent $PSScriptRoot) "toolchain-versions.json"
+    $version = try { (Get-Content $path -Raw -ErrorAction Stop | ConvertFrom-Json).$key } catch { $null }
+    if (-not $version) {
         Write-Host "  x " -ForegroundColor Red -NoNewline
-        Write-Host ("{0,-12} {1}" -f "+esp", "can't read esp-toolchain from toolchain-versions.json")
+        Write-Host ("{0,-12} {1}" -f $name, "can't read $key from toolchain-versions.json")
+        $script:ok = $false
+    }
+    $version
+}
+
+# Tools scripts\setup.ps1 installs at the version toolchain-versions.json pins.
+# `<tool> --version` prints e.g. "espflash 4.3.0".
+function CheckPinned($name, $reason) {
+    $expected = Get-PinnedVersion $name $name
+    if (-not $expected) { return }
+    $install = "powershell -ExecutionPolicy Bypass -File scripts\setup.ps1"
+    if (-not (Get-Command $name -ErrorAction SilentlyContinue)) {
+        Write-Host "  x " -ForegroundColor Red -NoNewline
+        Write-Host ("{0,-12} {1}" -f $name, "$reason (run: $install)")
         $script:ok = $false
         return
     }
+
+    $installed = ((Get-ToolVersion $name) -split '\s+')[-1]
+    if ($installed -eq $expected) {
+        Write-Host "  + " -ForegroundColor Green -NoNewline
+        Write-Host ("{0,-12} {1}" -f $name, "$installed (matches toolchain-versions.json)")
+        return
+    }
+
+    if (-not $installed) { $installed = "unknown version" }
+    $found = (Get-Command $name).Source
+    $foundDir = Split-Path -Parent $found
+    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
+    $cargoBin = Join-Path $cargoHome "bin"
+    Write-Host "  x " -ForegroundColor Red -NoNewline
+    Write-Host ("{0,-12} {1}" -f $name, "$installed found, toolchain-versions.json pins $expected")
+    Write-Host "      found at $found"
+    # scripts\setup.ps1 installs with cargo, which only helps if cargo's copy is
+    # the one on PATH.
+    if ($foundDir -eq $cargoBin) {
+        Write-Host "      run: $install"
+    } else {
+        Write-Host "      this one was installed by something other than cargo (e.g. a package"
+        Write-Host "      manager); update it there, or run $install"
+        Write-Host "      and put $cargoBin ahead of $foundDir on PATH"
+    }
+    $script:ok = $false
+}
+
+# +esp should be the version pinned in toolchain-versions.json, so check the
+# version, not just presence.
+function CheckEspToolchain() {
+    $expected = Get-PinnedVersion "+esp" "esp-toolchain"
+    if (-not $expected) { return }
     $install = "powershell -ExecutionPolicy Bypass -File scripts\setup.ps1"
 
     $rustcVer = @(& rustc +esp --version 2>$null)[0]
@@ -163,8 +210,8 @@ function CheckWasmBindgen() {
 
 Write-Host "Firmware..."
 Check cargo            "needed to compile Rust crates"
-Check espup            "needed to install the ESP Rust toolchain"
-Check espflash         "needed to flash firmware to ESP32 boards"
+CheckPinned espup      "needed to install the ESP Rust toolchain"
+CheckPinned espflash   "needed to flash firmware to ESP32 boards"
 CheckEspToolchain
 CheckExportEsp
 

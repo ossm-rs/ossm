@@ -24,20 +24,60 @@ check_optional() {
     fi
 }
 
+# Sets $pinned to the version toolchain-versions.json pins for key $2, or
+# reports a failed check named $1 and returns 1.
+pinned_version() {
+    if ! command -v jq &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "needs jq to read the pinned version from toolchain-versions.json"
+        ok=false
+        return 1
+    fi
+    if ! pinned="$(jq -er --arg key "$2" '.[$key]' "$(dirname "$0")/../toolchain-versions.json" 2>/dev/null)"; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "can't read $2 from toolchain-versions.json"
+        ok=false
+        return 1
+    fi
+}
+
+# Tools scripts/setup.sh installs at the version toolchain-versions.json pins.
+# `<tool> --version` prints e.g. "espflash 4.3.0".
+check_pinned() {
+    local installed found cargo_bin
+    pinned_version "$1" "$1" || return 0
+    if ! command -v "$1" &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "$2 (run: scripts/setup.sh)"
+        ok=false
+        return
+    fi
+
+    installed="$(version "$1" | awk '{ print $NF }')"
+    if [ "$installed" = "$pinned" ]; then
+        printf '  \033[32m✓\033[0m %-12s %s\n' "$1" "$installed (matches toolchain-versions.json)"
+        return
+    fi
+
+    found="$(command -v "$1")"
+    cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
+    printf '  \033[31m✗\033[0m %-12s %s\n' "$1" "${installed:-unknown version} found, toolchain-versions.json pins $pinned"
+    printf '      found at %s\n' "$found"
+    # scripts/setup.sh installs with cargo, which only helps if cargo's copy is
+    # the one on PATH.
+    if [ "$(dirname "$found")" = "$cargo_bin" ]; then
+        printf '      run: scripts/setup.sh\n'
+    else
+        printf '      this one was installed by something other than cargo (e.g. a nix devshell or\n'
+        printf '      package manager); update it there, or run scripts/setup.sh\n'
+        printf '      and put %s ahead of %s on PATH\n' "$cargo_bin" "$(dirname "$found")"
+    fi
+    ok=false
+}
+
 # +esp should be the version pinned in toolchain-versions.json, so check the
 # version, not just presence.
 check_esp_toolchain() {
     local expected installed install
-    if ! command -v jq &>/dev/null; then
-        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "needs jq to read the pinned version from toolchain-versions.json"
-        ok=false
-        return
-    fi
-    if ! expected="$(jq -er '."esp-toolchain"' "$(dirname "$0")/../toolchain-versions.json" 2>/dev/null)"; then
-        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "can't read esp-toolchain from toolchain-versions.json"
-        ok=false
-        return
-    fi
+    pinned_version "+esp" esp-toolchain || return 0
+    expected="$pinned"
     install="scripts/setup.sh"
 
     if ! installed="$(rustc +esp --version 2>/dev/null)"; then
@@ -132,8 +172,8 @@ check_nvm() {
 
 echo "Firmware..."
 check cargo            "needed to compile Rust crates"
-check espup            "needed to install the ESP Rust toolchain"
-check espflash         "needed to flash firmware to ESP32 boards"
+check_pinned espup     "needed to install the ESP Rust toolchain"
+check_pinned espflash  "needed to flash firmware to ESP32 boards"
 check_esp_toolchain
 check_export_esp
 

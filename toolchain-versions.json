@@ -1,4 +1,6 @@
 {
   "esp-toolchain": "1.94.0.2",
-  "cargo-binstall": "1.29.0"
+  "cargo-binstall": "1.29.0",
+  "espup": "0.17.1",
+  "espflash": "4.3.0"
 }

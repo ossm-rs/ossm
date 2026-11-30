@@ -62,18 +62,21 @@ if (Has just) {
     Run cargo binstall just --locked
 }
 
-# 4. espup, which installs the ESP Rust toolchain.
-if (Has espup) {
-    Write-Host "espup: $(espup --version)"
+# 4. espup, which installs the ESP Rust toolchain, at the version in
+#    toolchain-versions.json. `espup --version` prints e.g. "espup 0.17.1".
+$expected = $versions.espup
+$installed = if (Has espup) { (@(& espup --version)[0] -split '\s+')[-1] } else { "" }
+if ($installed -eq $expected) {
+    Write-Host "espup: $installed"
 } else {
-    Run cargo binstall espup --locked
+    Run cargo binstall espup --locked --version $expected
 }
 
 # 5. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
 #    Installing replaces any +esp you already have. espup also writes
 #    ~\export-esp.ps1, which the justfile loads for the linker and libclang
 #    paths. Only the esp32 and esp32s3 targets are needed.
-$expected = (Get-Content toolchain-versions.json -Raw | ConvertFrom-Json).'esp-toolchain'
+$expected = $versions.'esp-toolchain'
 # rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
 $installed = ""
 $rustcVer = try { @(& rustc +esp --version 2>$null)[0] } catch { "" }
@@ -85,11 +88,14 @@ if ($installed -eq $expected) {
     Run espup install --toolchain-version $expected --targets esp32,esp32s3
 }
 
-# 6. espflash, for flashing firmware to the board.
-if (Has espflash) {
-    Write-Host "espflash: $(espflash --version)"
+# 6. espflash, for flashing firmware to the board, at the version in
+#    toolchain-versions.json. `espflash --version` prints e.g. "espflash 4.3.0".
+$expected = $versions.espflash
+$installed = if (Has espflash) { (@(& espflash --version)[0] -split '\s+')[-1] } else { "" }
+if ($installed -eq $expected) {
+    Write-Host "espflash: $installed"
 } else {
-    Run cargo binstall espflash --locked
+    Run cargo binstall espflash --locked --version $expected
 }
 
 # 7. Check the result. Doctor also checks the web simulator tools, which this
