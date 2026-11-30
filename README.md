@@ -193,7 +193,7 @@ Features are optional higher-level capabilities built on top of the core motion 
 
    If you use Nix, `nix develop` (or direnv) provides the other tools and tells you when to run the setup script.
 
-   `toolchain-versions.json` pins the tools no ecosystem file covers, and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
+   `toolchain-versions.json` pins the tools no ecosystem file covers (and the oldest `just` the justfile works with), and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
 
 3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
 

@@ -63,10 +63,16 @@ if ($installed -eq $expected) {
     Run powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:BINSTALL_VERSION = '$expected'; `$env:CARGO_HOME = '$tools'; Invoke-Expression (Invoke-WebRequest -UseBasicParsing '$installer').Content"
 }
 
-# 3. just, the command runner for the build recipes.
-if (Has just) {
-    Write-Host "just: $(just --version)"
+# 3. just, the command runner for the build recipes, at least the version in
+#    toolchain-versions.json (just-minimum), which the justfile's newest
+#    features need. Any newer version is fine. `just --version` prints e.g.
+#    "just 1.51.0".
+$minimum = $versions.'just-minimum'
+$installed = if (Has just) { (@(& just --version)[0] -split '\s+')[-1] } else { "" }
+if ($installed -and ([version]$installed -ge [version]$minimum)) {
+    Write-Host "just: $installed"
 } else {
+    if ($installed) { Write-Host "just $installed is older than $minimum; installing the latest with cargo-binstall" }
     Run cargo binstall just --locked
 }
 

@@ -56,10 +56,18 @@ else
         | run env BINSTALL_VERSION="$expected" CARGO_HOME="$PWD/.tools" sh
 fi
 
-# 4. just, the command runner for the build recipes.
-if command -v just &>/dev/null; then
-    echo "just: $(just --version)"
+# 4. just, the command runner for the build recipes, at least the version in
+#    toolchain-versions.json (just-minimum), which the justfile's newest
+#    features need. Any newer version is fine. `just --version` prints e.g.
+#    "just 1.51.0".
+minimum="$(jq -er '."just-minimum"' toolchain-versions.json)"
+installed="$(just --version 2>/dev/null | awk '{ print $NF }' || true)"
+if [ -n "$installed" ] && [ "$(printf '%s\n' "$minimum" "$installed" | sort -V | head -1)" = "$minimum" ]; then
+    echo "just: $installed"
 else
+    if [ -n "$installed" ]; then
+        echo "just $installed is older than $minimum; installing the latest with cargo-binstall"
+    fi
     run cargo binstall just --locked
 fi
 
