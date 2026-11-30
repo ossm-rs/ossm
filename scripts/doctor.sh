@@ -38,7 +38,7 @@ check_esp_toolchain() {
         ok=false
         return
     fi
-    install="espup install --toolchain-version $expected"
+    install="scripts/setup.sh"
 
     if ! installed="$(rustc +esp --version 2>/dev/null)"; then
         printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "needed to cross-compile for ESP32 targets (run: $install)"

@@ -1,0 +1,97 @@
+# Sets up Windows to build and flash OSSM firmware. On macOS or Linux, use
+# scripts/setup.sh instead. Run it from the repo root with:
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+#
+# Run it as-is, or read it and run each step yourself. Every step checks first
+# and skips what's already done, so it's safe to re-run. Versions come from
+# toolchain-versions.json.
+
+Set-Location (Split-Path -Parent $PSScriptRoot)
+
+# Prints a command, then runs it. Stops the script if the command fails.
+function Run {
+    param([Parameter(ValueFromRemainingArguments)] $CommandLine)
+    Write-Host ""
+    Write-Host "> $($CommandLine -join ' ')"
+    $exe, $rest = $CommandLine
+    & $exe @rest
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "'$($CommandLine -join ' ')' failed with exit code $LASTEXITCODE" -ForegroundColor Red
+        exit 1
+    }
+}
+
+function Has($name) {
+    [bool](Get-Command $name -ErrorAction SilentlyContinue)
+}
+
+# cargo-binstall: install without asking, and don't send install statistics to
+# cargo-quickinstall.
+$env:BINSTALL_NO_CONFIRM = "true"
+$env:BINSTALL_DISABLE_TELEMETRY = "true"
+
+# 1. Rust, via rustup. This script doesn't run the rustup installer for you:
+#    follow https://rustup.rs, then re-run this script.
+if (-not (Has rustup)) {
+    Write-Host "rustup not found. Install it from https://rustup.rs, then re-run this script." -ForegroundColor Red
+    exit 1
+}
+Write-Host "rustup: $(@(& rustup --version 2>$null)[0])"
+
+$versions = Get-Content toolchain-versions.json -Raw | ConvertFrom-Json
+
+# 2. cargo-binstall, which the steps below use to download prebuilt tools
+#    instead of compiling them, at the version in toolchain-versions.json. If no
+#    prebuilt binary matches your platform, it compiles from source instead,
+#    which is slower but still works. This runs binstall's own installer from
+#    the pinned release. `cargo-binstall -V` prints e.g. "1.29.0".
+$expected = $versions.'cargo-binstall'
+$installed = if (Has cargo-binstall) { @(& cargo-binstall -V)[0] } else { "" }
+if ($installed -eq $expected) {
+    Write-Host "cargo-binstall: $installed"
+} else {
+    $installer = "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$expected/install-from-binstall-release.ps1"
+    Run powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:BINSTALL_VERSION = '$expected'; Invoke-Expression (Invoke-WebRequest -UseBasicParsing '$installer').Content"
+}
+
+# 3. just, the command runner for the build recipes.
+if (Has just) {
+    Write-Host "just: $(just --version)"
+} else {
+    Run cargo binstall just --locked
+}
+
+# 4. espup, which installs the ESP Rust toolchain.
+if (Has espup) {
+    Write-Host "espup: $(espup --version)"
+} else {
+    Run cargo binstall espup --locked
+}
+
+# 5. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
+#    Installing replaces any +esp you already have. espup also writes
+#    ~\export-esp.ps1, which the justfile loads for the linker and libclang
+#    paths. Only the esp32 and esp32s3 targets are needed.
+$expected = (Get-Content toolchain-versions.json -Raw | ConvertFrom-Json).'esp-toolchain'
+# rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
+$installed = ""
+$rustcVer = try { @(& rustc +esp --version 2>$null)[0] } catch { "" }
+if ($rustcVer -match '\(([0-9][0-9.]*)\)\s*$') { $installed = $Matches[1] }
+if ($installed -eq $expected) {
+    Write-Host "+esp: $installed"
+} else {
+    if ($installed) { Write-Host "Replacing +esp $installed with $expected" }
+    Run espup install --toolchain-version $expected --targets esp32,esp32s3
+}
+
+# 6. espflash, for flashing firmware to the board.
+if (Has espflash) {
+    Write-Host "espflash: $(espflash --version)"
+} else {
+    Run cargo binstall espflash --locked
+}
+
+# 7. Check the result. Doctor also checks the web simulator tools, which this
+#    script doesn't install yet.
+Run just doctor

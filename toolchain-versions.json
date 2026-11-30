@@ -1,3 +1,4 @@
 {
-  "esp-toolchain": "1.94.0.2"
+  "esp-toolchain": "1.94.0.2",
+  "cargo-binstall": "1.29.0"
 }

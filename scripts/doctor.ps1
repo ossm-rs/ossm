@@ -40,7 +40,7 @@ function CheckEspToolchain() {
         $script:ok = $false
         return
     }
-    $install = "espup install --toolchain-version $expected"
+    $install = "powershell -ExecutionPolicy Bypass -File scripts\setup.ps1"
 
     $rustcVer = @(& rustc +esp --version 2>$null)[0]
     if ($LASTEXITCODE -ne 0) {

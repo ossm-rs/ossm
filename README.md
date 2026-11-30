@@ -178,30 +178,20 @@ Features are optional higher-level capabilities built on top of the core motion 
 
 #### On a host
 
-1. **Install Rust** via [rustup](https://rustup.rs/):
+1. **Install Rust** via [rustup](https://rustup.rs/). On macOS and Linux, also install [jq](https://jqlang.org/download/) with your package manager.
+
+2. **Run the setup script** from the repo root. It installs [just](https://github.com/casey/just), [espup](https://github.com/esp-rs/espup), the ESP Rust toolchain (`+esp`) and [espflash](https://github.com/esp-rs/espflash), then runs `just doctor` to check the result.
 
    ```sh
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   scripts/setup.sh                                               # macOS, Linux
+   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # Windows
    ```
 
-2. **Install the ESP Rust toolchain** ([espup](https://github.com/esp-rs/espup)) at the version in `toolchain-versions.json` (`esp-toolchain`):
+   It's safe to re-run, and it's also the step-by-step guide: each step is commented, so you can read it and run the steps yourself instead. It installs the Rust tools with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall), which downloads prebuilt binaries rather than compiling them.
 
-   ```sh
-   cargo install espup
-   espup install --toolchain-version <esp-toolchain version>
-   ```
+   `toolchain-versions.json` pins the tools no ecosystem file covers, and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
 
-   This adds the `xtensa` target and the `+esp` toolchain needed to compile for ESP32 and ESP32-S3.
-
-   `toolchain-versions.json` pins the tools that no ecosystem file covers. CI and `just doctor` both read it, so a version changes there and nowhere else.
-
-3. **Install [just](https://github.com/casey/just)** (a command runner used for build recipes):
-
-   ```sh
-   cargo install just
-   ```
-
-   Optionally, enable shell completions for `just` so you can tab-complete recipe names:
+3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
 
    ```sh
    # zsh (add to ~/.zshrc)
@@ -214,13 +204,7 @@ Features are optional higher-level capabilities built on top of the core motion 
    just --completions fish | source
    ```
 
-4. **Install [espflash](https://github.com/esp-rs/espflash)** (for flashing firmware to the board):
-
-   ```sh
-   cargo install espflash
-   ```
-
-5. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
+4. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
 
    ```sh
    just build ossm-alt        # build only

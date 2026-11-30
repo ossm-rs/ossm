@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# Sets up macOS or Linux to build and flash OSSM firmware. On Windows, use
+# scripts/setup.ps1 instead.
+#
+# Run it as-is, or read it and run each step yourself. Every step checks first
+# and skips what's already done, so it's safe to re-run. Versions come from
+# toolchain-versions.json.
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+# Prints a command, then runs it.
+run() {
+    printf '\n$ %s\n' "$*"
+    "$@"
+}
+
+# cargo-binstall: install without asking, and don't send install statistics to
+# cargo-quickinstall.
+export BINSTALL_NO_CONFIRM=true BINSTALL_DISABLE_TELEMETRY=true
+
+# 1. Rust, via rustup. This script doesn't run the rustup installer for you:
+#    follow https://rustup.rs, then re-run this script.
+if ! command -v rustup &>/dev/null; then
+    echo "rustup not found. Install it from https://rustup.rs, then re-run this script." >&2
+    exit 1
+fi
+echo "rustup: $(rustup --version 2>/dev/null)"
+
+# 2. jq, which reads toolchain-versions.json here and in `just doctor`, and
+#    updates editor settings in `just focus`. Install it with your package
+#    manager, e.g. `brew install jq` or `sudo apt install jq`.
+if ! command -v jq &>/dev/null; then
+    echo "jq not found. Install it with your package manager (e.g. brew install jq), then re-run this script." >&2
+    exit 1
+fi
+echo "jq: $(jq --version)"
+
+# 3. cargo-binstall, which the steps below use to download prebuilt tools
+#    instead of compiling them, at the version in toolchain-versions.json. If no
+#    prebuilt binary matches your platform, it compiles from source instead,
+#    which is slower but still works. This runs binstall's own installer from
+#    the pinned release. `cargo-binstall -V` prints e.g. "1.29.0".
+expected="$(jq -er '."cargo-binstall"' toolchain-versions.json)"
+installed="$(cargo-binstall -V 2>/dev/null || true)"
+if [ "$installed" = "$expected" ]; then
+    echo "cargo-binstall: $installed"
+else
+    curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$expected/install-from-binstall-release.sh" \
+        | run env BINSTALL_VERSION="$expected" sh
+fi
+
+# 4. just, the command runner for the build recipes.
+if command -v just &>/dev/null; then
+    echo "just: $(just --version)"
+else
+    run cargo binstall just --locked
+fi
+
+# 5. espup, which installs the ESP Rust toolchain.
+if command -v espup &>/dev/null; then
+    echo "espup: $(espup --version)"
+else
+    run cargo binstall espup --locked
+fi
+
+# 6. The ESP Rust toolchain (+esp), at the version in toolchain-versions.json.
+#    Installing replaces any +esp you already have. espup also writes
+#    ~/export-esp.sh, which the justfile sources for the linker and libclang
+#    paths. Only the esp32 and esp32s3 targets are needed.
+expected="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
+# rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
+installed="$(rustc +esp --version 2>/dev/null | sed -n 's/.*(\([0-9][0-9.]*\))$/\1/p' || true)"
+if [ "$installed" = "$expected" ]; then
+    echo "+esp: $installed"
+else
+    if [ -n "$installed" ]; then
+        echo "Replacing +esp $installed with $expected"
+    fi
+    run espup install --toolchain-version "$expected" --targets esp32,esp32s3
+fi
+
+# 7. espflash, for flashing firmware to the board.
+if command -v espflash &>/dev/null; then
+    echo "espflash: $(espflash --version)"
+else
+    run cargo binstall espflash --locked
+fi
+
+# 8. Check the result. Doctor also checks the web simulator tools, which this
+#    script doesn't install yet.
+run just doctor
