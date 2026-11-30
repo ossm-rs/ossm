@@ -1,0 +1,48 @@
+{
+  "name": "OSSM",
+  "build": {
+    "dockerfile": "Dockerfile",
+    "context": ".."
+  },
+  // The base image declares this user in its metadata, but not every dev
+  // container tool reads that, and running as root breaks the shared volumes.
+  "remoteUser": "vscode",
+  "mounts": [
+    // Keep the container's Linux builds out of the host's checkout. Any folder
+    // where the container installs platform-specific binaries needs a volume
+    // here: .tools and each app's node_modules.
+    "source=ossm-tools-${localWorkspaceFolderBasename},target=${containerWorkspaceFolder}/.tools,type=volume",
+    "source=ossm-web-tools-node-modules-${localWorkspaceFolderBasename},target=${containerWorkspaceFolder}/apps/web-tools/node_modules,type=volume",
+    "source=ossm-docs-node-modules-${localWorkspaceFolderBasename},target=${containerWorkspaceFolder}/apps/docs/node_modules,type=volume",
+    // Downloads that would otherwise repeat on every rebuild: the Rust
+    // toolchains (including +esp), crates, pnpm's package store and corepack's
+    // pnpm. Shared by every OSSM checkout.
+    "source=ossm-rustup,target=/usr/local/rustup,type=volume",
+    "source=ossm-cargo-registry,target=/usr/local/cargo/registry,type=volume",
+    "source=ossm-pnpm-store,target=/home/vscode/.local/share/pnpm,type=volume",
+    "source=ossm-cache,target=/home/vscode/.cache,type=volume"
+  ],
+  // A fixed path, so postCreateCommand can be absolute: some tools run it
+  // outside the workspace folder and don't expand variables in it.
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/ossm,type=bind",
+  "workspaceFolder": "/workspaces/ossm",
+  "postCreateCommand": "/workspaces/ossm/.devcontainer/post-create.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "tamasfe.even-better-toml",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
+      ],
+      "settings": {
+        "files.watcherExclude": {
+          "**/target/**": true
+        }
+      }
+    },
+    "zed": {
+      "extensions": ["toml"]
+    }
+  }
+}

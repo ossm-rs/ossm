@@ -6,17 +6,17 @@ This guide walks you through setting up your environment, running the simulator,
 
 You have two options: a devcontainer or setting up your own machine.
 
-### Option 1: Devcontainer (Recommended)
+### Option 1: Devcontainer
 
-The repo ships a devcontainer pre-configured with all the tools you need
+The repo ships a devcontainer that installs all the tools you need with the same setup script as option 2. The first time it's created takes a while.
 
 1. Install [Docker](https://www.docker.com/)
 2. Use an editor that supports dev containers or the cli
    - [VS Code](https://code.visualstudio.com/) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
    - [Zed](https://zed.dev/docs/dev-containers) which natively supports dev containers.
 3. Open the repo and build and run the dev container
-   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. Then prompted to reopen in a container, choose **"Pattern Engine Dev"**.
-   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"Pattern Engine Dev"**.
+   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. Then prompted to reopen in a container, choose **"OSSM"**.
+   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"OSSM"**.
 
 That's it - skip to [Running the Simulator](#running-the-simulator).
 

@@ -236,7 +236,9 @@ The command regenerates editor settings from their templates. Put persistent cus
 
 #### In a dev container
 
-For pattern and web simulator work there's a dev container with everything the simulator needs. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md). It doesn't include the ESP toolchain, so build and flash firmware on the host.
+There's also a dev container, handy for pattern and web simulator work without installing anything on your machine. It runs the same setup script when it's created, so it can build firmware too, but it can't reach the board's USB port: flash from the host. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md#option-1-devcontainer) for how to open it.
+
+The first time the container is created takes a while, because the setup script builds the pinned tools and downloads the ESP toolchain. Those downloads are kept in Docker volumes, so restarting or rebuilding the container reuses them.
 
 ## Shoulders of giants
 
