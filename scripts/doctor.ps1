@@ -201,6 +201,61 @@ function CheckWasmBindgen() {
     $script:ok = $false
 }
 
+# Node's major version comes from .nvmrc, as it does for nvm, fnm, CI and the
+# flake. `node --version` prints e.g. "v24.11.1".
+function CheckNode() {
+    $expected = (Get-Content (Join-Path (Split-Path -Parent $PSScriptRoot) ".nvmrc") -Raw).Trim()
+    if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+        Write-Host "  x " -ForegroundColor Red -NoNewline
+        Write-Host ("{0,-12} {1}" -f "node", "needed as the JS runtime for pnpm (install Node $expected)")
+        $script:ok = $false
+        return
+    }
+
+    $installed = (Get-ToolVersion node) -replace '^v', ''
+    if ($installed.Split('.')[0] -eq $expected) {
+        Write-Host "  + " -ForegroundColor Green -NoNewline
+        Write-Host ("{0,-12} {1}" -f "node", "$installed (matches .nvmrc)")
+        return
+    }
+
+    Write-Host "  x " -ForegroundColor Red -NoNewline
+    Write-Host ("{0,-12} {1}" -f "node", "$installed found, .nvmrc pins Node $expected")
+    Write-Host "      found at $((Get-Command node).Source)"
+    Write-Host "      run: nvm use (or fnm use), or install Node $expected"
+    $script:ok = $false
+}
+
+# Any pnpm switches itself to the packageManager version in package.json, so
+# check the version it runs inside the app, not the one on PATH.
+function CheckPnpm() {
+    $app = Join-Path (Split-Path -Parent $PSScriptRoot) "apps\web-tools"
+    if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
+        Write-Host "  x " -ForegroundColor Red -NoNewline
+        Write-Host ("{0,-12} {1}" -f "pnpm", "needed to run the web simulator dev server (run: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1)")
+        $script:ok = $false
+        return
+    }
+
+    # packageManager is e.g. "pnpm@10.30.3", optionally with a "+sha512..." hash.
+    $packageManager = (Get-Content (Join-Path $app "package.json") -Raw | ConvertFrom-Json).packageManager
+    $expected = $packageManager -replace '^pnpm@', '' -replace '\+.*$', ''
+    Push-Location $app
+    $installed = try { @(& pnpm --version 2>$null)[-1] } catch { "" }
+    Pop-Location
+    if ($installed -eq $expected) {
+        Write-Host "  + " -ForegroundColor Green -NoNewline
+        Write-Host ("{0,-12} {1}" -f "pnpm", "$installed (matches packageManager)")
+        return
+    }
+
+    if (-not $installed) { $installed = "unknown version" }
+    Write-Host "  x " -ForegroundColor Red -NoNewline
+    Write-Host ("{0,-12} {1}" -f "pnpm", "$installed runs in apps\web-tools, packageManager pins $expected")
+    Write-Host "      found at $((Get-Command pnpm).Source); pnpm 9.7 or newer switches to the pinned version itself"
+    $script:ok = $false
+}
+
 Write-Host "Firmware..."
 Check cargo            "needed to compile Rust crates"
 CheckPinned espup      "needed to install the ESP Rust toolchain"
@@ -210,8 +265,8 @@ CheckExportEsp
 
 Write-Host ""
 Write-Host "Web simulator..."
-Check node             "needed as the JS runtime for pnpm"
-Check pnpm             "needed to run the web simulator dev server"
+CheckNode
+CheckPnpm
 CheckWasmBindgen
 Check wasm-opt         "needed to optimise WASM output (install binaryen)"
 CheckWasmTarget

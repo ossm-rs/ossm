@@ -33,6 +33,9 @@
           else
             builtins.head versions;
 
+        # Node's major version comes from .nvmrc, as it does for nvm, fnm and CI.
+        nodejs = pkgs."nodejs_${lib.strings.trim (builtins.readFile ./.nvmrc)}";
+
         wasmBindgenAttr = "wasm-bindgen-cli_${builtins.replaceStrings [ "." ] [ "_" ] wasmBindgenVersion}";
         wasmBindgenCli =
           if pkgs.wasm-bindgen-cli.version == wasmBindgenVersion then pkgs.wasm-bindgen-cli
@@ -98,7 +101,7 @@
             wasmBindgenCli
             binaryen
 
-            nodejs_22
+            nodejs
             pnpm
 
             jq

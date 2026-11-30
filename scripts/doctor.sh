@@ -165,6 +165,58 @@ check_nvm() {
     fi
 }
 
+# Node's major version comes from .nvmrc, as it does for nvm, fnm, CI and the
+# flake. `node --version` prints e.g. "v24.11.1".
+check_node() {
+    local expected installed
+    expected="$(tr -d '[:space:]' < "$(dirname "$0")/../.nvmrc")"
+    if ! command -v node &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "node" "needed as the JS runtime for pnpm (install Node $expected)"
+        ok=false
+        return
+    fi
+
+    installed="$(node --version | sed 's/^v//')"
+    if [ "${installed%%.*}" = "$expected" ]; then
+        printf '  \033[32m✓\033[0m %-12s %s\n' "node" "$installed (matches .nvmrc)"
+        return
+    fi
+
+    printf '  \033[31m✗\033[0m %-12s %s\n' "node" "$installed found, .nvmrc pins Node $expected"
+    printf '      found at %s\n' "$(command -v node)"
+    printf '      run: nvm use (or fnm use), or install Node %s\n' "$expected"
+    ok=false
+}
+
+# Any pnpm switches itself to the packageManager version in package.json, so
+# check the version it runs inside the app, not the one on PATH.
+check_pnpm() {
+    local app expected installed
+    app="$(dirname "$0")/../apps/web-tools"
+    if ! command -v pnpm &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "pnpm" "needed to run the web simulator dev server (run: scripts/setup.sh)"
+        ok=false
+        return
+    fi
+    if ! command -v jq &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "pnpm" "needs jq to read packageManager from package.json"
+        ok=false
+        return
+    fi
+
+    # packageManager is e.g. "pnpm@10.30.3", optionally with a "+sha512..." hash.
+    expected="$(jq -r '.packageManager' "$app/package.json" | sed 's/^pnpm@//; s/+.*//')"
+    installed="$(cd "$app" && pnpm --version 2>/dev/null | tail -1)"
+    if [ "$installed" = "$expected" ]; then
+        printf '  \033[32m✓\033[0m %-12s %s\n' "pnpm" "$installed (matches packageManager)"
+        return
+    fi
+
+    printf '  \033[31m✗\033[0m %-12s %s\n' "pnpm" "${installed:-unknown version} runs in apps/web-tools, packageManager pins $expected"
+    printf '      found at %s; pnpm 9.7 or newer switches to the pinned version itself\n' "$(command -v pnpm)"
+    ok=false
+}
+
 echo "Firmware..."
 check cargo            "needed to compile Rust crates"
 check_pinned espup     "needed to install the ESP Rust toolchain"
@@ -179,8 +231,8 @@ check jq               "needed by 'just focus' to update editor settings"
 echo ""
 echo "Web simulator..."
 check_nvm
-check node             "needed as the JS runtime for pnpm"
-check pnpm             "needed to run the web simulator dev server"
+check_node
+check_pnpm
 check_wasm_bindgen
 check wasm-opt         "needed to optimise WASM output (install binaryen)"
 check_wasm_target

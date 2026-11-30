@@ -99,6 +99,29 @@ else
     run cargo binstall espflash --locked --version "$expected" --root .tools
 fi
 
-# 8. Check the result. Doctor also checks the web simulator tools, which this
-#    script doesn't install yet.
+# The firmware tools are done. The rest is for the web simulator.
+
+# 8. Node, at the major version in .nvmrc. This script doesn't install Node for
+#    you: use a version manager such as nvm (`nvm install`) or fnm (`fnm
+#    install`), which read .nvmrc, or https://nodejs.org. `node --version`
+#    prints e.g. "v24.11.1".
+expected="$(tr -d '[:space:]' < .nvmrc)"
+installed="$(node --version 2>/dev/null | sed 's/^v//' || true)"
+if [ "${installed%%.*}" != "$expected" ]; then
+    echo "The firmware tools are set up. For the web simulator, install Node $expected" >&2
+    echo "(found: ${installed:-none}), e.g. with \`nvm install\` or \`fnm install\`, then re-run this script." >&2
+    exit 1
+fi
+echo "node: $installed"
+
+# 9. pnpm. Any version will do: pnpm switches itself to the packageManager
+#    version in each app's package.json. Corepack ships with Node and provides it.
+if command -v pnpm &>/dev/null; then
+    echo "pnpm: $(cd apps/web-tools && pnpm --version | tail -1) (in apps/web-tools)"
+else
+    run corepack enable pnpm
+fi
+
+# 10. Check the result. Doctor also checks the WASM tools for the web simulator,
+#     which this script doesn't install yet.
 run just doctor
