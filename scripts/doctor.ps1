@@ -29,16 +29,41 @@ function CheckOptional($name, $reason) {
     }
 }
 
+# +esp should be the version pinned in toolchain-versions.json, so check the
+# version, not just presence.
 function CheckEspToolchain() {
-    $espVer = @(& cargo +esp --version 2>&1)[0]
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "  + " -ForegroundColor Green -NoNewline
-        Write-Host ("{0,-12} {1}" -f "+esp", $espVer)
-    } else {
+    $versions = Join-Path (Split-Path -Parent $PSScriptRoot) "toolchain-versions.json"
+    $expected = try { (Get-Content $versions -Raw -ErrorAction Stop | ConvertFrom-Json).'esp-toolchain' } catch { $null }
+    if (-not $expected) {
         Write-Host "  x " -ForegroundColor Red -NoNewline
-        Write-Host ("{0,-12} {1}" -f "+esp", "needed to cross-compile for ESP32 targets")
+        Write-Host ("{0,-12} {1}" -f "+esp", "can't read esp-toolchain from toolchain-versions.json")
         $script:ok = $false
+        return
     }
+    $install = "espup install --toolchain-version $expected"
+
+    $rustcVer = @(& rustc +esp --version 2>$null)[0]
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "  x " -ForegroundColor Red -NoNewline
+        Write-Host ("{0,-12} {1}" -f "+esp", "needed to cross-compile for ESP32 targets (run: $install)")
+        $script:ok = $false
+        return
+    }
+
+    # rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
+    $installed = ""
+    if ($rustcVer -match '\(([0-9][0-9.]*)\)\s*$') { $installed = $Matches[1] }
+    if ($installed -eq $expected) {
+        Write-Host "  + " -ForegroundColor Green -NoNewline
+        Write-Host ("{0,-12} {1}" -f "+esp", "$installed (matches toolchain-versions.json)")
+        return
+    }
+
+    if (-not $installed) { $installed = "unknown version" }
+    Write-Host "  x " -ForegroundColor Red -NoNewline
+    Write-Host ("{0,-12} {1}" -f "+esp", "$installed found, toolchain-versions.json pins $expected")
+    Write-Host "      run: $install"
+    $script:ok = $false
 }
 
 function CheckExportEsp() {

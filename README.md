@@ -184,14 +184,16 @@ Features are optional higher-level capabilities built on top of the core motion 
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    ```
 
-2. **Install the ESP Rust toolchain** ([espup](https://github.com/esp-rs/espup)):
+2. **Install the ESP Rust toolchain** ([espup](https://github.com/esp-rs/espup)) at the version in `toolchain-versions.json` (`esp-toolchain`):
 
    ```sh
    cargo install espup
-   espup install
+   espup install --toolchain-version <esp-toolchain version>
    ```
 
    This adds the `xtensa` target and the `+esp` toolchain needed to compile for ESP32 and ESP32-S3.
+
+   `toolchain-versions.json` pins the tools that no ecosystem file covers. CI and `just doctor` both read it, so a version changes there and nowhere else.
 
 3. **Install [just](https://github.com/casey/just)** (a command runner used for build recipes):
 

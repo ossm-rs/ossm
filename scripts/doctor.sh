@@ -24,13 +24,38 @@ check_optional() {
     fi
 }
 
+# +esp should be the version pinned in toolchain-versions.json, so check the
+# version, not just presence.
 check_esp_toolchain() {
-    if cargo +esp --version &>/dev/null; then
-        printf '  \033[32m✓\033[0m %-12s %s\n' "+esp" "$(cargo +esp --version 2>/dev/null | head -1)"
-    else
-        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "needed to cross-compile for ESP32 targets"
+    local expected installed install
+    if ! command -v jq &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "needs jq to read the pinned version from toolchain-versions.json"
         ok=false
+        return
     fi
+    if ! expected="$(jq -er '."esp-toolchain"' "$(dirname "$0")/../toolchain-versions.json" 2>/dev/null)"; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "can't read esp-toolchain from toolchain-versions.json"
+        ok=false
+        return
+    fi
+    install="espup install --toolchain-version $expected"
+
+    if ! installed="$(rustc +esp --version 2>/dev/null)"; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "needed to cross-compile for ESP32 targets (run: $install)"
+        ok=false
+        return
+    fi
+
+    # rustc +esp --version ends with espup's version, e.g. "... (1.95.0.0)".
+    installed="$(printf '%s\n' "$installed" | sed -n 's/.*(\([0-9][0-9.]*\))$/\1/p')"
+    if [ "$installed" = "$expected" ]; then
+        printf '  \033[32m✓\033[0m %-12s %s\n' "+esp" "$installed (matches toolchain-versions.json)"
+        return
+    fi
+
+    printf '  \033[31m✗\033[0m %-12s %s\n' "+esp" "${installed:-unknown version} found, toolchain-versions.json pins $expected"
+    printf '      run: %s\n' "$install"
+    ok=false
 }
 
 check_export_esp() {
