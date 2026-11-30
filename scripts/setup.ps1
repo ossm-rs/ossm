@@ -171,8 +171,12 @@ if (Has pnpm) {
     Run corepack enable pnpm
 }
 
-# 12. The web simulator's JavaScript dependencies.
-Run pnpm install --dir apps\web-tools
+# 12. The web simulator's JavaScript dependencies. Run it from the app's folder:
+#     corepack picks the pnpm version from the package.json in the current
+#     directory, so `--dir` from the repo root would get the wrong one.
+Push-Location apps\web-tools
+Run pnpm install
+Pop-Location
 
 # 13. Check the result.
 Run just doctor
