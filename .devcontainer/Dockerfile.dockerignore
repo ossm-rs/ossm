@@ -1,0 +1,5 @@
+# The image only needs .nvmrc from the repo. Without this, building from the
+# repo root ("context": ".." in devcontainer.json) sends the whole checkout,
+# including target/ and node_modules, to Docker.
+*
+!.nvmrc

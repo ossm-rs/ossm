@@ -1,0 +1,8 @@
+{
+  "esp-toolchain": "1.94.0.2",
+  "cargo-binstall": "1.29.0",
+  "espup": "0.17.1",
+  "espflash": "4.3.0",
+  "wasm-opt": "0.133.0",
+  "just-minimum": "1.42.0"
+}

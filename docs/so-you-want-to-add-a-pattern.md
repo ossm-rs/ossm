@@ -4,41 +4,32 @@ This guide walks you through setting up your environment, running the simulator,
 
 ## Setting Up Your Environment
 
-You have two options: a devcontainer or manual setup.
+You have two options: a devcontainer or setting up your own machine.
 
-### Option 1: Devcontainer (Recommended)
+### Option 1: Devcontainer
 
-The repo ships a devcontainer pre-configured with all the tools you need
+The repo ships a devcontainer that installs all the tools you need with the same setup script as option 2. The first time it's created takes a while.
 
 1. Install [Docker](https://www.docker.com/)
 2. Use an editor that supports dev containers or the cli
    - [VS Code](https://code.visualstudio.com/) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
    - [Zed](https://zed.dev/docs/dev-containers) which natively supports dev containers.
 3. Open the repo and build and run the dev container
-   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. Then prompted to reopen in a container, choose **"Pattern Engine Dev"**.
-   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"Pattern Engine Dev"**.
+   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. Then prompted to reopen in a container, choose **"OSSM"**.
+   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"OSSM"**.
 
 That's it - skip to [Running the Simulator](#running-the-simulator).
 
-### Option 2: Manual Setup
+### Option 2: On your machine
 
-Install the following:
-
-| Tool                                                       | Purpose                               |
-| ---------------------------------------------------------- | ------------------------------------- |
-| [Rust](https://rustup.rs/)                                 | Compiler toolchain                    |
-| [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli) (`cargo install wasm-bindgen-cli --locked --version "$(bash scripts/wasm-bindgen-version.sh)"`, must match the bindings' `Cargo.lock`) | Generates JS bindings for the WASM module |
-| [binaryen](https://github.com/WebAssembly/binaryen) (`wasm-opt`) | Optimises the WASM output |
-| [Node.js](https://nodejs.org/en/download) (v24 LTS)        | Runs the simulator dev server         |
-| [pnpm](https://pnpm.io/installation#using-corepack)        | Package manager for the simulator app |
-| [just](https://just.systems/man/en/packages.html)          | Command runner                        |
-
-Then add the WASM target and install simulator dependencies:
+Install [Rust](https://rustup.rs/) and either [fnm](https://github.com/Schniz/fnm) / [nvm](https://github.com/nvm-sh/nvm) or [Node.js](https://nodejs.org/) at the major version in `.nvmrc`. On macOS and Linux, also install [jq](https://jqlang.org/download/). Then run the setup script, which installs everything else, including the WASM target, a `wasm-bindgen` CLI that matches the bindings' `Cargo.lock`, `wasm-opt`, pnpm and the simulator's dependencies:
 
 ```sh
-rustup target add wasm32-unknown-unknown
-pnpm install --dir apps/web-tools
+scripts/setup.sh                                               # macOS, Linux
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # Windows
 ```
+
+The script also sets up the firmware toolchain. Each step is commented, so you can read it and run only the steps you need. See [Set up your environment](../README.md#set-up-your-environment) in the README for more.
 
 ## Running the Simulator
 

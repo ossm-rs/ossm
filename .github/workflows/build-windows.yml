@@ -10,7 +10,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  ESP_TOOLCHAIN_VERSION: "1.94.0.2"
+  # cargo-binstall: install without asking, and don't send install statistics
+  # to cargo-quickinstall.
+  BINSTALL_NO_CONFIRM: "true"
+  BINSTALL_DISABLE_TELEMETRY: "true"
 
 jobs:
   build-windows:
@@ -20,6 +23,12 @@ jobs:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.ref || '' }}
+
+      - name: Read ESP toolchain version
+        shell: bash
+        run: |
+          version="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
+          echo "ESP_TOOLCHAIN_VERSION=$version" >> "$GITHUB_ENV"
 
       - uses: esp-rs/xtensa-toolchain@v1.5
         with:
@@ -48,19 +57,30 @@ jobs:
         with:
           targets: wasm32-unknown-unknown
 
+      # Prebuilt tools, at the versions pinned in the repo, instead of compiling
+      # them. cargo-binstall's own version is in toolchain-versions.json.
+      - name: Install cargo-binstall
+        shell: pwsh
+        run: |
+          $env:BINSTALL_VERSION = (Get-Content toolchain-versions.json -Raw | ConvertFrom-Json).'cargo-binstall'
+          Invoke-Expression (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$($env:BINSTALL_VERSION)/install-from-binstall-release.ps1").Content
+
       # The CLI must exactly match the wasm-bindgen crate the bindings lock.
       - name: Install wasm-bindgen-cli
         shell: bash
         run: |
           version="$(bash scripts/wasm-bindgen-version.sh)"
-          cargo install wasm-bindgen-cli --locked --version "$version"
+          cargo binstall wasm-bindgen-cli --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install binaryen
+      - name: Install wasm-opt
         shell: bash
         run: |
-          curl -sL "https://github.com/WebAssembly/binaryen/releases/download/version_128/binaryen-version_128-x86_64-windows.tar.gz" -o binaryen.tar.gz
-          tar xzf binaryen.tar.gz
-          cp binaryen-version_128/bin/wasm-opt.exe "$CARGO_HOME/bin/"
+          version="$(jq -er '."wasm-opt"' toolchain-versions.json)"
+          cargo binstall wasm-opt --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build all
         run: just build-all

@@ -2,6 +2,11 @@ set windows-shell := ["powershell.exe", "-NoLogo", "-c", "if (Test-Path \"$env:U
 set shell := ["bash", "-c", ". $HOME/export-esp.sh 2>/dev/null; eval \"$0\""]
 set dotenv-load := true
 
+# scripts/setup.sh installs the pinned tools here, so recipes use them ahead
+# of any other copies on the host.
+path_sep := if os_family() == "windows" { ";" } else { ":" }
+export PATH := join(justfile_directory(), ".tools", "bin") + path_sep + env("PATH")
+
 default:
     @just --list
 

@@ -178,28 +178,24 @@ Features are optional higher-level capabilities built on top of the core motion 
 
 #### On a host
 
-1. **Install Rust** via [rustup](https://rustup.rs/):
+1. **Install Rust** via [rustup](https://rustup.rs/). On macOS and Linux, also install [jq](https://jqlang.org/download/) with your package manager. For the web simulator, also have [fnm](https://github.com/Schniz/fnm) or [nvm](https://github.com/nvm-sh/nvm) (the setup script uses it to install the Node version in `.nvmrc`), or install that [Node.js](https://nodejs.org/) version yourself.
+
+2. **Run the setup script** from the repo root. It installs [just](https://github.com/casey/just), [espup](https://github.com/esp-rs/espup), the ESP Rust toolchain (`+esp`) and [espflash](https://github.com/esp-rs/espflash) for the firmware, then the wasm32 target, [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli), [wasm-opt](https://crates.io/crates/wasm-opt), [pnpm](https://pnpm.io/) and the web simulator's dependencies, and runs `just doctor` to check the result.
 
    ```sh
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+   scripts/setup.sh                                               # macOS, Linux
+   powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # Windows
    ```
 
-2. **Install the ESP Rust toolchain** ([espup](https://github.com/esp-rs/espup)):
+   It's safe to re-run, and it's also the step-by-step guide: each step is commented, so you can read it and run the steps yourself instead. It installs the Rust tools with [cargo-binstall](https://github.com/cargo-bins/cargo-binstall), which downloads prebuilt binaries rather than compiling them.
 
-   ```sh
-   cargo install espup
-   espup install
-   ```
+   The tools it pins go in `.tools/` inside the repo, so they don't clash with other projects. The `just` recipes and the Nix devshell put `.tools/bin` on PATH; anywhere else, run them as `.tools/bin/espflash`.
 
-   This adds the `xtensa` target and the `+esp` toolchain needed to compile for ESP32 and ESP32-S3.
+   If you use Nix, `nix develop` (or direnv) provides the other tools and tells you when to run the setup script.
 
-3. **Install [just](https://github.com/casey/just)** (a command runner used for build recipes):
+   `toolchain-versions.json` pins the tools no ecosystem file covers (and the oldest `just` the justfile works with), and CI, the setup scripts and `just doctor` all read it, so a version changes there and nowhere else.
 
-   ```sh
-   cargo install just
-   ```
-
-   Optionally, enable shell completions for `just` so you can tab-complete recipe names:
+3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
 
    ```sh
    # zsh (add to ~/.zshrc)
@@ -212,13 +208,7 @@ Features are optional higher-level capabilities built on top of the core motion 
    just --completions fish | source
    ```
 
-4. **Install [espflash](https://github.com/esp-rs/espflash)** (for flashing firmware to the board):
-
-   ```sh
-   cargo install espflash
-   ```
-
-5. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
+4. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
 
    ```sh
    just build ossm-alt        # build only
@@ -246,7 +236,9 @@ The command regenerates editor settings from their templates. Put persistent cus
 
 #### In a dev container
 
-For pattern and web simulator work there's a dev container with everything the simulator needs. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md). It doesn't include the ESP toolchain, so build and flash firmware on the host.
+There's also a dev container, handy for pattern and web simulator work without installing anything on your machine. It runs the same setup script when it's created, so it can build firmware too, but it can't reach the board's USB port: flash from the host. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md#option-1-devcontainer) for how to open it.
+
+The first time the container is created takes a while, because the setup script builds the pinned tools and downloads the ESP toolchain. Those downloads are kept in Docker volumes, so restarting or rebuilding the container reuses them.
 
 ## Shoulders of giants
 
