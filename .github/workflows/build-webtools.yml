@@ -18,6 +18,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # cargo-binstall: install without asking, and don't send install statistics
+  # to cargo-quickinstall.
+  BINSTALL_NO_CONFIRM: "true"
+  BINSTALL_DISABLE_TELEMETRY: "true"
 
 jobs:
   build:
@@ -34,15 +38,31 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # Prebuilt tools, at the versions pinned in the repo, instead of compiling
+      # them. cargo-binstall's own version is in toolchain-versions.json.
+      - name: Install cargo-binstall
+        shell: bash
+        run: |
+          version="$(jq -er '."cargo-binstall"' toolchain-versions.json)"
+          curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$version/install-from-binstall-release.sh" \
+            | BINSTALL_VERSION="$version" sh
+
       # The CLI must exactly match the wasm-bindgen crate the bindings lock.
       - name: Install wasm-bindgen-cli
         shell: bash
         run: |
           version="$(bash scripts/wasm-bindgen-version.sh)"
-          cargo install wasm-bindgen-cli --locked --version "$version"
+          cargo binstall wasm-bindgen-cli --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Install binaryen
-        run: sudo apt-get install -y binaryen
+      - name: Install wasm-opt
+        shell: bash
+        run: |
+          version="$(jq -er '."wasm-opt"' toolchain-versions.json)"
+          cargo binstall wasm-opt --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - uses: extractions/setup-just@v2
 
