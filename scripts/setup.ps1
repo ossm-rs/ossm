@@ -110,21 +110,59 @@ if ($installed -eq $expected) {
 
 # The firmware tools are done. The rest is for the web simulator.
 
-# 7. Node, at the major version in .nvmrc. This script doesn't install Node for
-#    you: use a version manager such as fnm (`fnm install`) or nvm-windows, or
-#    https://nodejs.org. `node --version` prints e.g. "v24.11.1".
+# 7. The wasm32 target for the stable toolchain, which the simulator bindings
+#    build with.
+if (@(& rustup target list --installed --toolchain stable 2>$null) -contains "wasm32-unknown-unknown") {
+    Write-Host "wasm32-unknown-unknown: installed"
+} else {
+    Run rustup target add wasm32-unknown-unknown --toolchain stable
+}
+
+# 8. wasm-bindgen-cli, which must exactly match the wasm-bindgen crate in the
+#    bindings' Cargo.lock. It goes in .tools too. A matching copy already on
+#    PATH is fine. `wasm-bindgen --version` prints e.g. "wasm-bindgen 0.2.118".
+$out = @(& (Join-Path $PSScriptRoot "wasm-bindgen-version.ps1"))
+if ($LASTEXITCODE -ne 0) {
+    foreach ($line in $out) { Write-Host $line -ForegroundColor Red }
+    exit 1
+}
+$expected = $out[-1]
+$installed = ""
+if ((Has wasm-bindgen) -and (@(& wasm-bindgen --version)[0] -match '\d+\.\d+\.\d+')) { $installed = $Matches[0] }
+if ($installed -eq $expected) {
+    Write-Host "wasm-bindgen: $installed"
+} else {
+    Run cargo binstall wasm-bindgen-cli --locked --version $expected --root .tools
+}
+
+# 9. wasm-opt, which optimises the WASM output, at the version in
+#    toolchain-versions.json. It comes from the wasm-opt crate, whose versions
+#    follow binaryen's: 0.133.0 is binaryen 133. It goes in .tools too.
+#    `wasm-opt --version` prints e.g. "wasm-opt version 133 (version_133)".
+$expected = $versions.'wasm-opt'
+$binaryen = $expected.Split('.')[1]
+$installed = if (Has wasm-opt) { (@(& wasm-opt --version)[0] -split '\s+')[2] } else { "" }
+if ($installed -eq $binaryen) {
+    Write-Host "wasm-opt: $installed"
+} else {
+    Run cargo binstall wasm-opt --locked --version $expected --root .tools
+}
+
+# 10. Node, at the major version in .nvmrc. This script doesn't install Node for
+#     you: use a version manager such as fnm (`fnm install`) or nvm-windows, or
+#     https://nodejs.org. `node --version` prints e.g. "v24.11.1".
 $expected = (Get-Content .nvmrc -Raw).Trim()
 $installed = if (Has node) { (@(& node --version)[0]) -replace '^v', '' } else { "" }
 if ($installed.Split('.')[0] -ne $expected) {
     if (-not $installed) { $installed = "none" }
-    Write-Host "The firmware tools are set up. For the web simulator, install Node $expected" -ForegroundColor Red
-    Write-Host "(found: $installed), e.g. with ``fnm install``, then re-run this script." -ForegroundColor Red
+    Write-Host "Install Node $expected for the web simulator (found: $installed)," -ForegroundColor Red
+    Write-Host "e.g. with ``fnm install``, then re-run this script." -ForegroundColor Red
     exit 1
 }
 Write-Host "node: $installed"
 
-# 8. pnpm. Any version will do: pnpm switches itself to the packageManager
-#    version in each app's package.json. Corepack ships with Node and provides it.
+# 11. pnpm. Any version will do: pnpm switches itself to the packageManager
+#     version in each app's package.json. Corepack ships with Node and provides it.
 if (Has pnpm) {
     Push-Location apps\web-tools
     Write-Host "pnpm: $(@(& pnpm --version)[-1]) (in apps\web-tools)"
@@ -133,6 +171,8 @@ if (Has pnpm) {
     Run corepack enable pnpm
 }
 
-# 9. Check the result. Doctor also checks the WASM tools for the web simulator,
-#    which this script doesn't install yet.
+# 12. The web simulator's JavaScript dependencies.
+Run pnpm install --dir apps\web-tools
+
+# 13. Check the result.
 Run just doctor

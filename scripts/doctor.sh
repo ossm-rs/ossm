@@ -114,7 +114,7 @@ check_wasm_target() {
 # The wasm-bindgen CLI refuses to run unless it exactly matches the crate
 # version in the bindings' Cargo.lock, so check the version, not just presence.
 check_wasm_bindgen() {
-    local expected installed found cargo_bin install
+    local expected installed
     if ! expected="$("$(dirname "$0")/wasm-bindgen-version.sh" 2>&1)"; then
         printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-bindgen" "can't tell which CLI version the bindings need:"
         printf '%s\n' "$expected" | sed 's/^/      /'
@@ -123,7 +123,7 @@ check_wasm_bindgen() {
     fi
 
     if ! command -v wasm-bindgen &>/dev/null; then
-        printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-bindgen" "needed to build the WASM simulator (cargo install wasm-bindgen-cli --locked --version $expected)"
+        printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-bindgen" "needed to build the WASM simulator (run: scripts/setup.sh)"
         ok=false
         return
     fi
@@ -134,19 +134,11 @@ check_wasm_bindgen() {
         return
     fi
 
-    found="$(command -v wasm-bindgen)"
-    cargo_bin="${CARGO_HOME:-$HOME/.cargo}/bin"
-    install="cargo install wasm-bindgen-cli --locked --version $expected --force"
+    # scripts/setup.sh installs the matching CLI in .tools/bin, which comes first
+    # on PATH, so it fixes this wherever the wrong one came from.
     printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-bindgen" "${installed:-unknown version} found, bindings need $expected"
-    printf '      found at %s\n' "$found"
-    # Reinstalling with cargo only helps if cargo's copy is the one on PATH.
-    if [ "$(dirname "$found")" = "$cargo_bin" ]; then
-        printf '      run: %s\n' "$install"
-    else
-        printf '      this one was installed by something other than cargo (e.g. a nix devshell or\n'
-        printf '      package manager); update it there, or run %s\n' "$install"
-        printf '      and put %s ahead of %s on PATH\n' "$cargo_bin" "$(dirname "$found")"
-    fi
+    printf '      found at %s\n' "$(command -v wasm-bindgen)"
+    printf '      run: scripts/setup.sh\n'
     ok=false
 }
 
@@ -217,6 +209,32 @@ check_pnpm() {
     ok=false
 }
 
+# scripts/setup.sh installs wasm-opt from the wasm-opt crate, whose versions
+# follow binaryen's: 0.133.0 is binaryen 133. `wasm-opt --version` prints e.g.
+# "wasm-opt version 133 (version_133)".
+check_wasm_opt() {
+    local expected installed
+    pinned_version wasm-opt wasm-opt || return 0
+    expected="${pinned#0.}"
+    expected="${expected%%.*}"
+    if ! command -v wasm-opt &>/dev/null; then
+        printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-opt" "needed to optimise WASM output (run: scripts/setup.sh)"
+        ok=false
+        return
+    fi
+
+    installed="$(version wasm-opt | awk '{ print $3 }')"
+    if [ "$installed" = "$expected" ]; then
+        printf '  \033[32m✓\033[0m %-12s %s\n' "wasm-opt" "$installed (matches toolchain-versions.json)"
+        return
+    fi
+
+    printf '  \033[31m✗\033[0m %-12s %s\n' "wasm-opt" "${installed:-unknown version} found, toolchain-versions.json pins $pinned (binaryen $expected)"
+    printf '      found at %s\n' "$(command -v wasm-opt)"
+    printf '      run: scripts/setup.sh\n'
+    ok=false
+}
+
 echo "Firmware..."
 check cargo            "needed to compile Rust crates"
 check_pinned espup     "needed to install the ESP Rust toolchain"
@@ -234,7 +252,7 @@ check_nvm
 check_node
 check_pnpm
 check_wasm_bindgen
-check wasm-opt         "needed to optimise WASM output (install binaryen)"
+check_wasm_opt
 check_wasm_target
 
 echo ""

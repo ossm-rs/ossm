@@ -101,27 +101,62 @@ fi
 
 # The firmware tools are done. The rest is for the web simulator.
 
-# 8. Node, at the major version in .nvmrc. This script doesn't install Node for
-#    you: use a version manager such as nvm (`nvm install`) or fnm (`fnm
-#    install`), which read .nvmrc, or https://nodejs.org. `node --version`
-#    prints e.g. "v24.11.1".
+# 8. The wasm32 target for the stable toolchain, which the simulator bindings
+#    build with.
+if rustup target list --installed --toolchain stable 2>/dev/null | grep -qx wasm32-unknown-unknown; then
+    echo "wasm32-unknown-unknown: installed"
+else
+    run rustup target add wasm32-unknown-unknown --toolchain stable
+fi
+
+# 9. wasm-bindgen-cli, which must exactly match the wasm-bindgen crate in the
+#    bindings' Cargo.lock. It goes in .tools too. A matching copy already on
+#    PATH is fine. `wasm-bindgen --version` prints e.g. "wasm-bindgen 0.2.118".
+expected="$(scripts/wasm-bindgen-version.sh)"
+installed="$(wasm-bindgen --version 2>/dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)"
+if [ "$installed" = "$expected" ]; then
+    echo "wasm-bindgen: $installed"
+else
+    run cargo binstall wasm-bindgen-cli --locked --version "$expected" --root .tools
+fi
+
+# 10. wasm-opt, which optimises the WASM output, at the version in
+#     toolchain-versions.json. It comes from the wasm-opt crate, whose versions
+#     follow binaryen's: 0.133.0 is binaryen 133. It goes in .tools too.
+#     `wasm-opt --version` prints e.g. "wasm-opt version 133 (version_133)".
+expected="$(jq -er '."wasm-opt"' toolchain-versions.json)"
+binaryen="${expected#0.}"
+binaryen="${binaryen%%.*}"
+installed="$(wasm-opt --version 2>/dev/null | awk '{ print $3 }' || true)"
+if [ "$installed" = "$binaryen" ]; then
+    echo "wasm-opt: $installed"
+else
+    run cargo binstall wasm-opt --locked --version "$expected" --root .tools
+fi
+
+# 11. Node, at the major version in .nvmrc. This script doesn't install Node for
+#     you: use a version manager such as nvm (`nvm install`) or fnm (`fnm
+#     install`), which read .nvmrc, or https://nodejs.org. `node --version`
+#     prints e.g. "v24.11.1".
 expected="$(tr -d '[:space:]' < .nvmrc)"
 installed="$(node --version 2>/dev/null | sed 's/^v//' || true)"
 if [ "${installed%%.*}" != "$expected" ]; then
-    echo "The firmware tools are set up. For the web simulator, install Node $expected" >&2
-    echo "(found: ${installed:-none}), e.g. with \`nvm install\` or \`fnm install\`, then re-run this script." >&2
+    echo "Install Node $expected for the web simulator (found: ${installed:-none})," >&2
+    echo "e.g. with \`nvm install\` or \`fnm install\`, then re-run this script." >&2
     exit 1
 fi
 echo "node: $installed"
 
-# 9. pnpm. Any version will do: pnpm switches itself to the packageManager
-#    version in each app's package.json. Corepack ships with Node and provides it.
+# 12. pnpm. Any version will do: pnpm switches itself to the packageManager
+#     version in each app's package.json. Corepack ships with Node and provides it.
 if command -v pnpm &>/dev/null; then
     echo "pnpm: $(cd apps/web-tools && pnpm --version | tail -1) (in apps/web-tools)"
 else
     run corepack enable pnpm
 fi
 
-# 10. Check the result. Doctor also checks the WASM tools for the web simulator,
-#     which this script doesn't install yet.
+# 13. The web simulator's JavaScript dependencies.
+run pnpm install --dir apps/web-tools
+
+# 14. Check the result.
 run just doctor

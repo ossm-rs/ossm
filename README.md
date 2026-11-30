@@ -178,9 +178,9 @@ Features are optional higher-level capabilities built on top of the core motion 
 
 #### On a host
 
-1. **Install Rust** via [rustup](https://rustup.rs/). On macOS and Linux, also install [jq](https://jqlang.org/download/) with your package manager. For the web simulator, also install [Node.js](https://nodejs.org/) at the major version in `.nvmrc`, e.g. with [nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm).
+1. **Install Rust** via [rustup](https://rustup.rs/). On macOS and Linux, also install [jq](https://jqlang.org/download/) with your package manager. For the web simulator, also install [Node.js](https://nodejs.org/) at the major version in `.nvmrc` (e.g. with [nvm](https://github.com/nvm-sh/nvm) or [fnm](https://github.com/Schniz/fnm)).
 
-2. **Run the setup script** from the repo root. It installs [just](https://github.com/casey/just), [espup](https://github.com/esp-rs/espup), the ESP Rust toolchain (`+esp`), [espflash](https://github.com/esp-rs/espflash) and [pnpm](https://pnpm.io/), then runs `just doctor` to check the result.
+2. **Run the setup script** from the repo root. It installs [just](https://github.com/casey/just), [espup](https://github.com/esp-rs/espup), the ESP Rust toolchain (`+esp`) and [espflash](https://github.com/esp-rs/espflash) for the firmware, then the wasm32 target, [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli), [wasm-opt](https://crates.io/crates/wasm-opt), [pnpm](https://pnpm.io/) and the web simulator's dependencies, and runs `just doctor` to check the result.
 
    ```sh
    scripts/setup.sh                                               # macOS, Linux

@@ -12,35 +12,8 @@
         pkgs = import nixpkgs { inherit system; };
         lib = pkgs.lib;
 
-        # The wasm-bindgen CLI must exactly match the crate version the
-        # bindings lock, so take it from their Cargo.lock files (as
-        # scripts/wasm-bindgen-version.sh does) rather than nixpkgs' latest.
-        wasmBindgenVersion =
-          let
-            bindings = lib.attrNames (lib.filterAttrs (_: type: type == "directory") (builtins.readDir ./bindings));
-            locked = lib.concatMap (dir:
-              let lock = ./bindings + "/${dir}/Cargo.lock"; in
-              if builtins.pathExists lock then
-                map (p: { inherit dir; inherit (p) version; })
-                  (lib.filter (p: p.name == "wasm-bindgen") (builtins.fromTOML (builtins.readFile lock)).package)
-              else [ ]) bindings;
-            versions = lib.unique (map (l: l.version) locked);
-          in
-          if versions == [ ] then
-            throw "no Cargo.lock under bindings/ depends on wasm-bindgen"
-          else if builtins.length versions > 1 then
-            throw "bindings lock different wasm-bindgen versions: ${lib.concatMapStringsSep ", " (l: "bindings/${l.dir} ${l.version}") locked}"
-          else
-            builtins.head versions;
-
         # Node's major version comes from .nvmrc, as it does for nvm, fnm and CI.
         nodejs = pkgs."nodejs_${lib.strings.trim (builtins.readFile ./.nvmrc)}";
-
-        wasmBindgenAttr = "wasm-bindgen-cli_${builtins.replaceStrings [ "." ] [ "_" ] wasmBindgenVersion}";
-        wasmBindgenCli =
-          if pkgs.wasm-bindgen-cli.version == wasmBindgenVersion then pkgs.wasm-bindgen-cli
-          else pkgs.${wasmBindgenAttr} or (throw
-            "nixpkgs has no ${wasmBindgenAttr} for the bindings' wasm-bindgen ${wasmBindgenVersion}; run `nix flake update` or change the bindings' wasm-bindgen version");
 
         # Pinned VSCodium extensions, bump with `nix flake update`
         pinnedExtensions = with pkgs.vscode-extensions; [
@@ -98,9 +71,6 @@
 
             rustup
 
-            wasmBindgenCli
-            binaryen
-
             nodejs
             pnpm
 
@@ -135,11 +105,11 @@
               rustup +stable target add wasm32-unknown-unknown
             fi
 
-            # The ESP tools aren't packaged here. scripts/setup.sh installs them at
-            # the versions in toolchain-versions.json, the same as on any host:
-            # espup and espflash in .tools/bin, and the +esp toolchain via espup.
-            # Put .tools/bin first, as the just recipes do, and say when anything
-            # is missing or at the wrong version.
+            # The pinned tools aren't packaged here. scripts/setup.sh installs
+            # them, the same as on any host: espup, espflash, wasm-bindgen and
+            # wasm-opt in .tools/bin, and the +esp toolchain via espup. Put
+            # .tools/bin first, as the just recipes do, and say when anything is
+            # missing or at the wrong version.
             root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
             export PATH="$root/.tools/bin:$PATH"
             versions="$root/toolchain-versions.json"
@@ -152,6 +122,9 @@
               if [ "$("$root/.tools/bin/$tool" --version 2>/dev/null | awk '{ print $NF }')" != "$(jq -r --arg t "$tool" '.[$t]' "$versions")" ]; then
                 stale="$stale $tool"
               fi
+            done
+            for tool in wasm-bindgen wasm-opt; do
+              [ -x "$root/.tools/bin/$tool" ] || stale="$stale $tool"
             done
             if [ -n "$stale" ]; then
               printf '\nNot at the versions in toolchain-versions.json:%s\nRun scripts/setup.sh to install them.\n\n' "$stale"

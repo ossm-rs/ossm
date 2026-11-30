@@ -4,7 +4,7 @@ This guide walks you through setting up your environment, running the simulator,
 
 ## Setting Up Your Environment
 
-You have two options: a devcontainer or manual setup.
+You have two options: a devcontainer or setting up your own machine.
 
 ### Option 1: Devcontainer (Recommended)
 
@@ -20,25 +20,16 @@ The repo ships a devcontainer pre-configured with all the tools you need
 
 That's it - skip to [Running the Simulator](#running-the-simulator).
 
-### Option 2: Manual Setup
+### Option 2: On your machine
 
-Install the following:
-
-| Tool                                                       | Purpose                               |
-| ---------------------------------------------------------- | ------------------------------------- |
-| [Rust](https://rustup.rs/)                                 | Compiler toolchain                    |
-| [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli) (`cargo install wasm-bindgen-cli --locked --version "$(bash scripts/wasm-bindgen-version.sh)"`, must match the bindings' `Cargo.lock`) | Generates JS bindings for the WASM module |
-| [binaryen](https://github.com/WebAssembly/binaryen) (`wasm-opt`) | Optimises the WASM output |
-| [Node.js](https://nodejs.org/en/download) (see `.nvmrc`)   | Runs the simulator dev server         |
-| [pnpm](https://pnpm.io/installation#using-corepack)        | Package manager for the simulator app |
-| [just](https://just.systems/man/en/packages.html)          | Command runner                        |
-
-Then add the WASM target and install simulator dependencies:
+Install [Rust](https://rustup.rs/) and [Node.js](https://nodejs.org/) at the major version in `.nvmrc`. On macOS and Linux, also install [jq](https://jqlang.org/download/). Then run the setup script, which installs everything else, including the WASM target, a `wasm-bindgen` CLI that matches the bindings' `Cargo.lock`, `wasm-opt`, pnpm and the simulator's dependencies:
 
 ```sh
-rustup target add wasm32-unknown-unknown
-pnpm install --dir apps/web-tools
+scripts/setup.sh                                               # macOS, Linux
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # Windows
 ```
+
+The script also sets up the firmware toolchain. Each step is commented, so you can read it and run only the steps you need. See [Set up your environment](../README.md#set-up-your-environment) in the README for more.
 
 ## Running the Simulator
 

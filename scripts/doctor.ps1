@@ -130,45 +130,22 @@ function CheckWasmTarget() {
     }
 }
 
-# Mirrors scripts/wasm-bindgen-version.sh: the wasm-bindgen crate version each
-# binding's Cargo.lock pins.
-function Get-LockedWasmBindgen() {
-    $bindings = Join-Path (Split-Path -Parent $PSScriptRoot) "bindings"
-    foreach ($dir in Get-ChildItem $bindings -Directory) {
-        $lock = Join-Path $dir.FullName "Cargo.lock"
-        if (-not (Test-Path $lock)) { continue }
-        $match = Select-String -Path $lock -Pattern '^name = "wasm-bindgen"$' -Context 0,1 | Select-Object -First 1
-        if ($match) {
-            [pscustomobject]@{
-                Lock    = "bindings/$($dir.Name)/Cargo.lock"
-                Version = $match.Context.PostContext[0] -replace '^version = "(.*)"$', '$1'
-            }
-        }
-    }
-}
-
 # The wasm-bindgen CLI refuses to run unless it exactly matches the crate
 # version in the bindings' Cargo.lock, so check the version, not just presence.
 function CheckWasmBindgen() {
-    $locked = @(Get-LockedWasmBindgen)
-    $versions = @($locked | ForEach-Object { $_.Version } | Sort-Object -Unique)
-    if ($versions.Count -ne 1) {
+    $out = @(& (Join-Path $PSScriptRoot "wasm-bindgen-version.ps1"))
+    if ($LASTEXITCODE -ne 0) {
         Write-Host "  x " -ForegroundColor Red -NoNewline
         Write-Host ("{0,-12} {1}" -f "wasm-bindgen", "can't tell which CLI version the bindings need:")
-        if ($versions.Count -eq 0) {
-            Write-Host "      no Cargo.lock under bindings/ depends on wasm-bindgen"
-        } else {
-            Write-Host "      bindings lock different wasm-bindgen versions:"
-            foreach ($l in $locked) { Write-Host ("        {0,-40} {1}" -f $l.Lock, $l.Version) }
-        }
+        foreach ($line in $out) { Write-Host "      $line" }
         $script:ok = $false
         return
     }
-    $expected = $versions[0]
+    $expected = $out[-1]
 
     if (-not (Get-Command wasm-bindgen -ErrorAction SilentlyContinue)) {
         Write-Host "  x " -ForegroundColor Red -NoNewline
-        Write-Host ("{0,-12} {1}" -f "wasm-bindgen", "needed to build the WASM simulator (cargo install wasm-bindgen-cli --locked --version $expected)")
+        Write-Host ("{0,-12} {1}" -f "wasm-bindgen", "needed to build the WASM simulator (run: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1)")
         $script:ok = $false
         return
     }
@@ -181,23 +158,13 @@ function CheckWasmBindgen() {
         return
     }
 
+    # scripts\setup.ps1 installs the matching CLI in .tools\bin, which comes first
+    # on PATH, so it fixes this wherever the wrong one came from.
     if (-not $installed) { $installed = "unknown version" }
-    $found = (Get-Command wasm-bindgen).Source
-    $foundDir = Split-Path -Parent $found
-    $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE ".cargo" }
-    $cargoBin = Join-Path $cargoHome "bin"
-    $install = "cargo install wasm-bindgen-cli --locked --version $expected --force"
     Write-Host "  x " -ForegroundColor Red -NoNewline
     Write-Host ("{0,-12} {1}" -f "wasm-bindgen", "$installed found, bindings need $expected")
-    Write-Host "      found at $found"
-    # Reinstalling with cargo only helps if cargo's copy is the one on PATH.
-    if ($foundDir -eq $cargoBin) {
-        Write-Host "      run: $install"
-    } else {
-        Write-Host "      this one was installed by something other than cargo (e.g. a package"
-        Write-Host "      manager); update it there, or run $install"
-        Write-Host "      and put $cargoBin ahead of $foundDir on PATH"
-    }
+    Write-Host "      found at $((Get-Command wasm-bindgen).Source)"
+    Write-Host "      run: powershell -ExecutionPolicy Bypass -File scripts\setup.ps1"
     $script:ok = $false
 }
 
@@ -256,6 +223,36 @@ function CheckPnpm() {
     $script:ok = $false
 }
 
+# scripts\setup.ps1 installs wasm-opt from the wasm-opt crate, whose versions
+# follow binaryen's: 0.133.0 is binaryen 133. `wasm-opt --version` prints e.g.
+# "wasm-opt version 133 (version_133)".
+function CheckWasmOpt() {
+    $pinned = Get-PinnedVersion "wasm-opt" "wasm-opt"
+    if (-not $pinned) { return }
+    $expected = $pinned.Split('.')[1]
+    $install = "powershell -ExecutionPolicy Bypass -File scripts\setup.ps1"
+    if (-not (Get-Command wasm-opt -ErrorAction SilentlyContinue)) {
+        Write-Host "  x " -ForegroundColor Red -NoNewline
+        Write-Host ("{0,-12} {1}" -f "wasm-opt", "needed to optimise WASM output (run: $install)")
+        $script:ok = $false
+        return
+    }
+
+    $installed = ((Get-ToolVersion wasm-opt) -split '\s+')[2]
+    if ($installed -eq $expected) {
+        Write-Host "  + " -ForegroundColor Green -NoNewline
+        Write-Host ("{0,-12} {1}" -f "wasm-opt", "$installed (matches toolchain-versions.json)")
+        return
+    }
+
+    if (-not $installed) { $installed = "unknown version" }
+    Write-Host "  x " -ForegroundColor Red -NoNewline
+    Write-Host ("{0,-12} {1}" -f "wasm-opt", "$installed found, toolchain-versions.json pins $pinned (binaryen $expected)")
+    Write-Host "      found at $((Get-Command wasm-opt).Source)"
+    Write-Host "      run: $install"
+    $script:ok = $false
+}
+
 Write-Host "Firmware..."
 Check cargo            "needed to compile Rust crates"
 CheckPinned espup      "needed to install the ESP Rust toolchain"
@@ -268,7 +265,7 @@ Write-Host "Web simulator..."
 CheckNode
 CheckPnpm
 CheckWasmBindgen
-Check wasm-opt         "needed to optimise WASM output (install binaryen)"
+CheckWasmOpt
 CheckWasmTarget
 
 Write-Host ""
