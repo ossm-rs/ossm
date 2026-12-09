@@ -39,6 +39,9 @@
           else pkgs.${wasmBindgenAttr} or (throw
             "nixpkgs has no ${wasmBindgenAttr} for the bindings' wasm-bindgen ${wasmBindgenVersion}; run `nix flake update` or change the bindings' wasm-bindgen version");
 
+        # Node's major version comes from .nvmrc, as it does for nvm, fnm and CI.
+        nodejs = pkgs."nodejs_${lib.strings.trim (builtins.readFile ./.nvmrc)}";
+
         # Pinned VSCodium extensions, bump with `nix flake update`
         pinnedExtensions = with pkgs.vscode-extensions; [
           rust-lang.rust-analyzer
@@ -101,7 +104,7 @@
             wasmBindgenCli
             binaryen
 
-            nodejs_22
+            nodejs
             pnpm
 
             jq

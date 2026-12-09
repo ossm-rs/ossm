@@ -18,8 +18,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
-  ESPFLASH_VERSION: "4.3.0"
-  ESP_TOOLCHAIN_VERSION: "1.94.0.2"
+  # cargo-binstall: install without asking, and don't send install statistics
+  # to cargo-quickinstall.
+  BINSTALL_NO_CONFIRM: "true"
+  BINSTALL_DISABLE_TELEMETRY: "true"
 
 jobs:
   build:
@@ -50,6 +52,14 @@ jobs:
         with:
           ref: ${{ inputs.ref || '' }}
 
+      - name: Read pinned versions
+        shell: bash
+        run: |
+          esp_toolchain="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
+          espflash="$(jq -er '.espflash' toolchain-versions.json)"
+          echo "ESP_TOOLCHAIN_VERSION=$esp_toolchain" >> "$GITHUB_ENV"
+          echo "ESPFLASH_VERSION=$espflash" >> "$GITHUB_ENV"
+
       - uses: esp-rs/xtensa-toolchain@v1.5
         with:
           default: true
@@ -67,12 +77,19 @@ jobs:
         env:
           OSSM_RELEASE_ID: ${{ inputs.release-id }}
 
-      - name: Install espflash
+      # Prebuilt tools, at the versions pinned in the repo, instead of compiling
+      # them. cargo-binstall's own version is in toolchain-versions.json.
+      - name: Install cargo-binstall
+        shell: bash
         run: |
-          curl -L https://github.com/esp-rs/espflash/releases/download/v${ESPFLASH_VERSION}/espflash-x86_64-unknown-linux-gnu.zip -o espflash.zip
-          unzip espflash.zip
-          chmod +x espflash
-          sudo mv espflash /usr/local/bin/
+          version="$(jq -er '."cargo-binstall"' toolchain-versions.json)"
+          curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$version/install-from-binstall-release.sh" \
+            | BINSTALL_VERSION="$version" sh
+
+      - name: Install espflash
+        run: cargo binstall espflash --locked --version "$ESPFLASH_VERSION"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Validate firmware binary
         run: espflash save-image --merge --chip ${{ matrix.chip }} --partition-table ${{ matrix.path }}/partitions.csv ${{ matrix.path }}/target/${{ matrix.target }}/release/${{ matrix.firmware }} ${{ matrix.firmware }}.bin
