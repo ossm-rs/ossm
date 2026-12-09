@@ -139,14 +139,9 @@
             fi
 
             # The ESP Rust toolchain is too large/custom to package in Nix; espup
-            # downloads it on demand. Prompt the user to run it once if missing.
+            # downloads it on demand. `just doctor` says which version to install.
             if [ ! -f "$HOME/export-esp.sh" ] || ! cargo +esp --version >/dev/null 2>&1; then
-              cat <<'EOF'
-
-ESP toolchain not installed. Run once:
-    espup install --export-file "$HOME/export-esp.sh"
-
-EOF
+              printf '\nESP toolchain not installed. Run `just doctor` to see what to install.\n\n'
             fi
           '';
         };
