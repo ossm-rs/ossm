@@ -178,28 +178,17 @@ Features are optional higher-level capabilities built on top of the core motion 
 
 #### On a host
 
-1. **Install Rust** via [rustup](https://rustup.rs/):
+1. **Install the tools**, any way you like. The versions that matter are pinned in the repo: `toolchain-versions.json` for the ESP toolchain, espflash, binaryen and the oldest `just` that works, `.nvmrc` for Node, each app's `packageManager` for pnpm, and the bindings' `Cargo.lock` for wasm-bindgen.
 
-   ```sh
-   curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-   ```
+   - [Rust](https://rustup.rs/), [just](https://github.com/casey/just) and [jq](https://jqlang.org/download/)
+   - For the firmware: the ESP Rust toolchain (`+esp`), installed with [espup](https://github.com/esp-rs/espup), and [espflash](https://github.com/esp-rs/espflash)
+   - For the web simulator: [Node.js](https://nodejs.org/), [pnpm](https://pnpm.io/) (e.g. through corepack), the `wasm32-unknown-unknown` target, [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli) and `wasm-opt` from [binaryen](https://github.com/WebAssembly/binaryen)
 
-2. **Install the ESP Rust toolchain** ([espup](https://github.com/esp-rs/espup)):
+   If you use Nix, `nix develop` (or direnv) provides all of these except the ESP toolchain.
 
-   ```sh
-   cargo install espup
-   espup install
-   ```
+2. **Run `just doctor`.** It checks each tool against the pinned version. For anything missing or at the wrong version, it says what it found and suggests a way to install the right one. Re-run it until it passes.
 
-   This adds the `xtensa` target and the `+esp` toolchain needed to compile for ESP32 and ESP32-S3.
-
-3. **Install [just](https://github.com/casey/just)** (a command runner used for build recipes):
-
-   ```sh
-   cargo install just
-   ```
-
-   Optionally, enable shell completions for `just` so you can tab-complete recipe names:
+3. Optionally, enable shell completions for `just` so you can tab-complete recipe names:
 
    ```sh
    # zsh (add to ~/.zshrc)
@@ -212,13 +201,7 @@ Features are optional higher-level capabilities built on top of the core motion 
    just --completions fish | source
    ```
 
-4. **Install [espflash](https://github.com/esp-rs/espflash)** (for flashing firmware to the board):
-
-   ```sh
-   cargo install espflash
-   ```
-
-5. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
+4. You should now be able to build and flash. The variant is the first argument; supported variants are `ossm-alt` (ESP32-S3, RS485), `waveshare` (ESP32-S3-RS485-CAN), `seeed-xiao` (XIAO ESP32-S3), and `ossm-reference` (ESP32, step/dir).
 
    ```sh
    just build ossm-alt        # build only
@@ -246,7 +229,9 @@ The command regenerates editor settings from their templates. Put persistent cus
 
 #### In a dev container
 
-For pattern and web simulator work there's a dev container with everything the simulator needs. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md). It doesn't include the ESP toolchain, so build and flash firmware on the host.
+There's also a dev container with every tool `just doctor` checks for, at the pinned versions, built into its image. It's handy for pattern and web simulator work without installing anything on your machine, and it can build firmware too, but it can't reach the board's USB port: flash from the host. See [So You Want to Add a Pattern](docs/so-you-want-to-add-a-pattern.md#option-1-devcontainer) for how to open it.
+
+The container works on your checkout directly, so `target/` and `node_modules` are shared with the host. Building in both works only from a Linux host on the same architecture as the container; otherwise, use one at a time.
 
 ## Shoulders of giants
 

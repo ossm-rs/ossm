@@ -6,44 +6,42 @@ This guide walks you through setting up your environment, running the simulator,
 
 You have two options: a devcontainer or manual setup.
 
-### Option 1: Devcontainer (Recommended)
+### Option 1: Devcontainer
 
-The repo ships a devcontainer pre-configured with all the tools you need
+The repo ships a devcontainer with all the tools you need built into its image. The first build takes a while.
 
 1. Install [Docker](https://www.docker.com/)
 2. Use an editor that supports dev containers or the cli
    - [VS Code](https://code.visualstudio.com/) with the [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
    - [Zed](https://zed.dev/docs/dev-containers) which natively supports dev containers.
 3. Open the repo and build and run the dev container
-   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. Then prompted to reopen in a container, choose **"Pattern Engine Dev"**.
-   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"Pattern Engine Dev"**.
+   - In VS Code, either use the prompt that opens or the "Dev Containers: Reopen in Container" command. When prompted, choose **"OSSM"**.
+   - In Zed, either use the prompt, or run "Project: Open Remote" from the command palette and choose **"OSSM"**.
+
+When it's created, the container installs the simulator's dependencies and runs `just doctor`. It shares your checkout, including `target/` and `node_modules`, so building in both only works from a Linux host on the same architecture; otherwise use one at a time.
 
 That's it - skip to [Running the Simulator](#running-the-simulator).
 
-### Option 2: Manual Setup
+### Option 2: On your machine
 
-Install the following:
-
-| Tool                                                       | Purpose                               |
-| ---------------------------------------------------------- | ------------------------------------- |
-| [Rust](https://rustup.rs/)                                 | Compiler toolchain                    |
-| [wasm-bindgen-cli](https://crates.io/crates/wasm-bindgen-cli) (`cargo install wasm-bindgen-cli --locked --version "$(bash scripts/wasm-bindgen-version.sh)"`, must match the bindings' `Cargo.lock`) | Generates JS bindings for the WASM module |
-| [binaryen](https://github.com/WebAssembly/binaryen) (`wasm-opt`) | Optimises the WASM output |
-| [Node.js](https://nodejs.org/en/download) (v24 LTS)        | Runs the simulator dev server         |
-| [pnpm](https://pnpm.io/installation#using-corepack)        | Package manager for the simulator app |
-| [just](https://just.systems/man/en/packages.html)          | Command runner                        |
-
-Then add the WASM target and install simulator dependencies:
+Install [Rust](https://rustup.rs/), [just](https://github.com/casey/just), [jq](https://jqlang.org/download/), [Node.js](https://nodejs.org/) at the major version in `.nvmrc` and [pnpm](https://pnpm.io/), then run:
 
 ```sh
-rustup target add wasm32-unknown-unknown
-pnpm install --dir apps/web-tools
+just doctor
 ```
+
+It checks the rest of what the simulator needs (the WASM target, a `wasm-bindgen` CLI that matches the bindings' `Cargo.lock`, and `wasm-opt`) along with the firmware toolchain, and for anything missing says how to install it. Then install the simulator's dependencies:
+
+```sh
+cd apps/web-tools && pnpm install
+```
+
+See [Set up your environment](../README.md#set-up-your-environment) in the README for more.
 
 ## Running the Simulator
 
 ```sh
-just dev-patterns
+just web-tools
 ```
 
 This does two things in sequence:
@@ -110,7 +108,7 @@ Don't forget to add the `use` import alongside the other pattern imports at the 
 ### 4. Test it
 
 ```sh
-just dev-patterns
+just web-tools
 ```
 
 Open the simulator in your browser, select your pattern from the dropdown, and verify it behaves as expected.
