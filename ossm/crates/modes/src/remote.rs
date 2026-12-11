@@ -99,7 +99,6 @@ impl From<PatternUpdate> for Request {
 }
 
 /// Why a remote's request was not delivered.
-#[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rejected {
     /// The remote's scope does not include this.

@@ -493,7 +493,7 @@ async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
         BleCommand::Menu => match mode {
             ModeKey::Custom(OssmMode::Patterns) => remote.switch(ModeKey::Idle).await.is_ok(),
             // Already stopped.
-            _ => true,
+            ModeKey::Idle => true,
         },
         BleCommand::SetPattern(idx) => match send(remote, PatternEvent::Play(idx)).await {
             Ok(()) => {
@@ -503,7 +503,7 @@ async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
             // The app only picks patterns while playing; outside pattern
             // mode there is nothing to change.
             Err(Rejected::NotAccepted) => true,
-            Err(_) => false,
+            Err(Rejected::NotAllowed | Rejected::Superseded | Rejected::TimedOut) => false,
         },
         // Values sent outside pattern mode are dropped: pattern mode
         // starts at speed 0, so a dropped value can't make it faster.
