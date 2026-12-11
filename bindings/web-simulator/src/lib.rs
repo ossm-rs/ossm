@@ -86,19 +86,19 @@ impl Simulator {
     }
 
     pub fn set_depth(&self, depth: f64) {
-        self.patterns.update(PatternUpdate::Depth(depth));
+        self.update(PatternUpdate::Depth(depth));
     }
 
     pub fn set_stroke(&self, stroke: f64) {
-        self.patterns.update(PatternUpdate::Stroke(stroke));
+        self.update(PatternUpdate::Stroke(stroke));
     }
 
     pub fn set_velocity(&self, velocity: f64) {
-        self.patterns.update(PatternUpdate::Speed(velocity));
+        self.update(PatternUpdate::Speed(velocity));
     }
 
     pub fn set_sensation(&self, sensation: f64) {
-        self.patterns.update(PatternUpdate::Sensation(sensation));
+        self.update(PatternUpdate::Sensation(sensation));
     }
 
     pub fn play(&self, index: usize) {
@@ -132,5 +132,15 @@ impl Simulator {
         pattern_description(index)
             .map(String::from)
             .unwrap_or_default()
+    }
+}
+
+impl Simulator {
+    /// Values come from JavaScript, which can pass NaN; the engine rejects
+    /// it and the state is left unchanged.
+    fn update(&self, update: PatternUpdate) {
+        if self.patterns.update(update).is_err() {
+            log::warn!("Ignored update: {:?}", update);
+        }
     }
 }

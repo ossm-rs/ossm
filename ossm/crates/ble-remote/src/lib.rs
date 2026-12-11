@@ -503,14 +503,25 @@ async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
             // The app only picks patterns while playing; outside pattern
             // mode there is nothing to change.
             Err(Rejected::NotAccepted) => true,
-            Err(Rejected::NotAllowed | Rejected::Superseded | Rejected::TimedOut) => false,
+            Err(
+                Rejected::NotAllowed
+                | Rejected::Superseded
+                | Rejected::TimedOut
+                | Rejected::Invalid,
+            ) => false,
         },
-        // Values sent outside pattern mode are dropped: pattern mode
-        // starts at speed 0, so a dropped value can't make it faster.
-        BleCommand::Update(update) => {
-            let _ = send(remote, update).await;
-            true
-        }
+        BleCommand::Update(update) => match send(remote, update).await {
+            Ok(()) => true,
+            // Values sent outside pattern mode are dropped: pattern mode
+            // starts at speed 0, so a dropped value can't make it faster.
+            Err(Rejected::NotAccepted) => true,
+            Err(
+                Rejected::NotAllowed
+                | Rejected::Superseded
+                | Rejected::TimedOut
+                | Rejected::Invalid,
+            ) => false,
+        },
     }
 }
 

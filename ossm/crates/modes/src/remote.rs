@@ -110,6 +110,8 @@ pub enum Rejected {
     Superseded,
     /// The supervisor did not reach the requested mode in time.
     TimedOut,
+    /// The request itself is malformed, sending it again will not help.
+    Invalid,
 }
 
 /// The active mode's inputs from remotes.
@@ -157,7 +159,7 @@ impl Inputs {
         let slot = K::slot(self);
         match message {
             Message::Event(event) => slot.push(source, event).await,
-            Message::Update(update) => slot.update(update),
+            Message::Update(update) => slot.update(update).map_err(|_| Rejected::Invalid)?,
         }
         Ok(())
     }

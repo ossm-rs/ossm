@@ -27,7 +27,8 @@ pub async fn patterns(
                     // holds the state it is fed from, so zero that too or the
                     // next update would bring the old speed back.
                     if event == PatternEvent::Stop {
-                        remote_input.update(PatternUpdate::Speed(0.0));
+                        // 0.0 is valid and cannot fail.
+                        let _ = remote_input.update(PatternUpdate::Speed(0.0));
                     }
                     engine.send(event);
                 }

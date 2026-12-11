@@ -25,15 +25,22 @@ impl PatternState {
     };
 
     /// Apply one update, clamped to its range.
-    pub fn apply(&mut self, update: PatternUpdate) {
+    pub fn apply(&mut self, update: PatternUpdate) -> Result<(), InvalidUpdate> {
+        if !update.value().is_finite() {
+            return Err(InvalidUpdate);
+        }
         match update {
             PatternUpdate::Speed(value) => self.speed = value.clamp(0.0, 1.0),
             PatternUpdate::Stroke(value) => self.stroke = value.clamp(0.0, 1.0),
             PatternUpdate::Depth(value) => self.depth = value.clamp(0.0, 1.0),
             PatternUpdate::Sensation(value) => self.sensation = value.clamp(-1.0, 1.0),
         }
+        Ok(())
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct InvalidUpdate;
 
 impl Default for PatternState {
     fn default() -> Self {
@@ -52,6 +59,17 @@ pub enum PatternUpdate {
     Depth(f64),
     /// -1.0-1.0 (pattern-specific).
     Sensation(f64),
+}
+
+impl PatternUpdate {
+    fn value(self) -> f64 {
+        match self {
+            Self::Speed(value)
+            | Self::Stroke(value)
+            | Self::Depth(value)
+            | Self::Sensation(value) => value,
+        }
+    }
 }
 
 /// A change to playback. Unlike updates to the state, every event

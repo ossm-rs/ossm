@@ -6,7 +6,7 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::channel::Channel;
 use embassy_sync::signal::Signal;
-use pattern_engine::{PatternEvent, PatternState, PatternUpdate};
+use pattern_engine::{InvalidUpdate, PatternEvent, PatternState, PatternUpdate};
 
 use crate::remote::{Inputs, RemoteId};
 use crate::sealed;
@@ -56,7 +56,8 @@ pub trait InputKind: sealed::Sealed + Copy + Debug + 'static {
     const KIND: InputKinds;
     const INITIAL: Self::State;
 
-    fn apply(state: &mut Self::State, update: Self::Update);
+    /// Merge `update` into `state`. On error `state` must be left unchanged
+    fn apply(state: &mut Self::State, update: Self::Update) -> Result<(), InvalidUpdate>;
 
     /// Adjust the state as a mode starts. Does nothing by default.
     fn on_open(_state: &mut Self::State) {}
@@ -80,8 +81,8 @@ impl InputKind for PatternInput {
     const KIND: InputKinds = InputKinds::PATTERN;
     const INITIAL: PatternState = PatternState::DEFAULT;
 
-    fn apply(state: &mut PatternState, update: PatternUpdate) {
-        state.apply(update);
+    fn apply(state: &mut PatternState, update: PatternUpdate) -> Result<(), InvalidUpdate> {
+        state.apply(update)
     }
 
     /// Every mode starts still, so the next pattern starts at speed 0.
@@ -145,10 +146,12 @@ impl<K: InputKind> InputSlot<K> {
         self.state.lock(Cell::get)
     }
 
-    pub(crate) fn update(&self, update: K::Update) {
-        if self.modify(|state| K::apply(state, update)) {
+    pub(crate) fn update(&self, update: K::Update) -> Result<(), InvalidUpdate> {
+        let mut result = Ok(());
+        if self.modify(|state| result = K::apply(state, update)) {
             self.changed.signal(());
         }
+        result
     }
 
     pub(crate) async fn push(&self, source: RemoteId, event: K::Event) {

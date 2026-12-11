@@ -3,7 +3,7 @@ use core::ops::Deref;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::pubsub::{self, Subscriber};
 use ossm::{MotionPhase, MotionSender, MotionState};
-use pattern_engine::{PatternEvent, PatternRunner, PatternSender, PatternState};
+use pattern_engine::{InvalidUpdate, PatternEvent, PatternRunner, PatternSender, PatternState};
 
 use crate::ModeCtx;
 use crate::input::{InputKind, InputKinds, InputSlot, Received};
@@ -181,8 +181,8 @@ impl<K: InputKind> Input<'_, K> {
     }
 
     /// Update the state as a remote would, e.g. to bring speed back to 0.
-    pub fn update(&self, update: K::Update) {
-        self.slot.update(update);
+    pub fn update(&self, update: K::Update) -> Result<(), InvalidUpdate> {
+        self.slot.update(update)
     }
 
     /// Wait for the state to change or an event to arrive.

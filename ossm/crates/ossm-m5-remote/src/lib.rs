@@ -9,7 +9,7 @@ use embassy_time::{Duration, Instant, Ticker};
 use esp_radio::esp_now::{
     BROADCAST_ADDRESS, EspNowManager, EspNowReceiver, EspNowSender, PeerInfo,
 };
-use log::{error, info};
+use log::{error, info, warn};
 use pattern_engine::{PatternEvent, PatternSender, PatternUpdate};
 use portable_atomic::{AtomicU32, AtomicU64};
 use zerocopy::{Immutable, IntoBytes, KnownLayout, TryFromBytes};
@@ -257,20 +257,20 @@ async fn receiver_task(
             }
             M5Command::Speed => {
                 let velocity = (packet.value as f64) / config.max_velocity_mm_s;
-                patterns.update(PatternUpdate::Speed(velocity));
+                update(patterns, PatternUpdate::Speed(velocity));
             }
             M5Command::Depth => {
                 let depth = (packet.value as f64) / config.max_travel_mm;
-                patterns.update(PatternUpdate::Depth(depth));
+                update(patterns, PatternUpdate::Depth(depth));
             }
             M5Command::Stroke => {
                 let stroke = (packet.value as f64) / config.max_travel_mm;
-                patterns.update(PatternUpdate::Stroke(stroke));
+                update(patterns, PatternUpdate::Stroke(stroke));
             }
             M5Command::Sensation => {
                 // Remote sends -100..100; pattern engine expects -1.0..1.0
                 let sensation = (packet.value as f64) / 100.0;
-                patterns.update(PatternUpdate::Sensation(sensation));
+                update(patterns, PatternUpdate::Sensation(sensation));
             }
             M5Command::Pattern => {
                 let remote_idx = packet.value as u32;
@@ -328,6 +328,14 @@ async fn heartbeat_send_task(
         };
 
         send_heartbeat_packet(sender, &peer, config).await;
+    }
+}
+
+/// Invalid updates like NaN are known here but there is no
+/// way  to tell the remote, a warn is the best we can do.
+fn update(patterns: &PatternSender, update: PatternUpdate) {
+    if patterns.update(update).is_err() {
+        warn!("Ignored M5 update: {:?}", update);
     }
 }
 
