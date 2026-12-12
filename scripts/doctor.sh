@@ -5,10 +5,32 @@
 #
 # Versions come from toolchain-versions.json, .nvmrc, the apps' packageManager
 # and the bindings' Cargo.lock.
+#
+# Usage: doctor.sh [firmware] [web]. With no sections, checks everything.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 ok=true
+
+sections=("$@")
+[ ${#sections[@]} -gt 0 ] || sections=(firmware web)
+for section in "${sections[@]}"; do
+    case "$section" in
+        firmware | web) ;;
+        *)
+            echo "Unknown section: $section (expected firmware or web)" >&2
+            exit 2
+            ;;
+    esac
+done
+
+wants() {
+    [[ " ${sections[*]} " == *" $1 "* ]]
+}
+
+# Checking pnpm inside an app can make corepack offer to download it; don't
+# wait for an answer.
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
 pass() {
     printf '  \033[32m✓\033[0m %-12s %s\n' "$1" "$2"
@@ -64,11 +86,15 @@ check_esp_toolchain() {
 }
 
 # espup writes it; the justfile sources it for the linker and libclang paths.
+# Where those are already in the environment, as in CI, it isn't needed.
 check_export_esp() {
     if [ -f "$HOME/export-esp.sh" ]; then
         pass "export-esp" "~/export-esp.sh"
+    elif [ -n "${LIBCLANG_PATH:-}" ]; then
+        pass "export-esp" "not needed, LIBCLANG_PATH is set"
     else
-        fail "export-esp" "~/export-esp.sh not found" "espup install writes it"
+        fail "export-esp" "~/export-esp.sh not found" \
+            "espup writes it, e.g. espup install --toolchain-version $(pinned esp-toolchain) --targets esp32,esp32s3"
     fi
 }
 
@@ -171,21 +197,22 @@ check_wasm_bindgen() {
     fi
 }
 
-# wasm-opt is part of binaryen. `wasm-opt --version` prints e.g.
-# "wasm-opt version 129 (version_129)".
+# wasm-opt is part of binaryen. CI uses the pinned version; a newer one only
+# changes the output slightly, so any version from the pin up will do.
+# `wasm-opt --version` prints e.g. "wasm-opt version 129 (version_129)".
 check_wasm_opt() {
-    local expected installed fix
-    expected="$(pinned binaryen)"
-    fix="e.g. download https://github.com/WebAssembly/binaryen/releases/tag/version_$expected"
+    local minimum installed fix
+    minimum="$(pinned binaryen)"
+    fix="e.g. download https://github.com/WebAssembly/binaryen/releases/tag/version_$minimum"
     if ! command -v wasm-opt &>/dev/null; then
-        fail wasm-opt "not found, toolchain-versions.json pins binaryen $expected" "$fix"
+        fail wasm-opt "not found, needs binaryen $minimum or newer" "$fix"
         return
     fi
     installed="$(wasm-opt --version 2>/dev/null | awk '{ print $3 }')"
-    if [ "$installed" = "$expected" ]; then
+    if [[ "$installed" =~ ^[0-9]+$ ]] && [ "$installed" -ge "$minimum" ]; then
         pass wasm-opt "$installed"
     else
-        fail wasm-opt "${installed:-unknown version} found, toolchain-versions.json pins binaryen $expected" "$(found_at wasm-opt)" "$fix"
+        fail wasm-opt "${installed:-unknown version} found, needs binaryen $minimum or newer" "$(found_at wasm-opt)" "$fix"
     fi
 }
 
@@ -194,19 +221,23 @@ check_just
 check_present jq "install it with your package manager"
 check_present rustup "see https://rustup.rs"
 
-echo ""
-echo "Firmware..."
-check_esp_toolchain
-check_export_esp
-check_espflash
+if wants firmware; then
+    echo ""
+    echo "Firmware..."
+    check_esp_toolchain
+    check_export_esp
+    check_espflash
+fi
 
-echo ""
-echo "Web simulator..."
-check_node
-check_pnpm
-check_wasm_target
-check_wasm_bindgen
-check_wasm_opt
+if wants web; then
+    echo ""
+    echo "Web simulator..."
+    check_node
+    check_pnpm
+    check_wasm_target
+    check_wasm_bindgen
+    check_wasm_opt
+fi
 
 echo ""
 if $ok; then

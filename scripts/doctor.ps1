@@ -4,10 +4,24 @@
 #
 # Versions come from toolchain-versions.json, .nvmrc, the apps' packageManager
 # and the bindings' Cargo.lock.
+#
+# Usage: doctor.ps1 [firmware] [web]. With no sections, checks everything.
 
 $root = Split-Path -Parent $PSScriptRoot
 $pins = Get-Content (Join-Path $root "toolchain-versions.json") -Raw | ConvertFrom-Json
 $ok = $true
+
+$sections = if ($args.Count -gt 0) { @($args) } else { @("firmware", "web") }
+foreach ($section in $sections) {
+    if ($section -notin @("firmware", "web")) {
+        Write-Host "Unknown section: $section (expected firmware or web)" -ForegroundColor Red
+        exit 2
+    }
+}
+
+# Checking pnpm inside an app can make corepack offer to download it; don't
+# wait for an answer.
+$env:COREPACK_ENABLE_DOWNLOAD_PROMPT = "0"
 
 function Pass($name, $detail) {
     Write-Host "  + " -ForegroundColor Green -NoNewline
@@ -56,11 +70,15 @@ function CheckEspToolchain() {
 }
 
 # espup writes it; the justfile sources it for the linker and libclang paths.
+# Where those are already in the environment, as in CI, it isn't needed.
 function CheckExportEsp() {
     if (Test-Path (Join-Path $env:USERPROFILE "export-esp.ps1")) {
         Pass "export-esp" "~/export-esp.ps1"
+    } elseif ($env:LIBCLANG_PATH) {
+        Pass "export-esp" "not needed, LIBCLANG_PATH is set"
     } else {
-        Fail "export-esp" "~/export-esp.ps1 not found" @("espup install writes it")
+        Fail "export-esp" "~/export-esp.ps1 not found" `
+            @("espup writes it, e.g. espup install --toolchain-version $($pins.'esp-toolchain') --targets esp32,esp32s3")
     }
 }
 
@@ -164,20 +182,21 @@ function CheckWasmBindgen() {
     }
 }
 
-# wasm-opt is part of binaryen. `wasm-opt --version` prints e.g.
-# "wasm-opt version 129 (version_129)".
+# wasm-opt is part of binaryen. CI uses the pinned version; a newer one only
+# changes the output slightly, so any version from the pin up will do.
+# `wasm-opt --version` prints e.g. "wasm-opt version 129 (version_129)".
 function CheckWasmOpt() {
-    $expected = $pins.binaryen
-    $fix = "e.g. download https://github.com/WebAssembly/binaryen/releases/tag/version_$expected"
+    $minimum = $pins.binaryen
+    $fix = "e.g. download https://github.com/WebAssembly/binaryen/releases/tag/version_$minimum"
     if (-not (Has wasm-opt)) {
-        Fail wasm-opt "not found, toolchain-versions.json pins binaryen $expected" @($fix)
+        Fail wasm-opt "not found, needs binaryen $minimum or newer" @($fix)
         return
     }
     $installed = ((FirstLine wasm-opt) -split '\s+')[2]
-    if ($installed -eq $expected) {
+    if ($installed -match '^\d+$' -and [int]$installed -ge [int]$minimum) {
         Pass wasm-opt $installed
     } else {
-        Fail wasm-opt "$installed found, toolchain-versions.json pins binaryen $expected" @((FoundAt wasm-opt), $fix)
+        Fail wasm-opt "$installed found, needs binaryen $minimum or newer" @((FoundAt wasm-opt), $fix)
     }
 }
 
@@ -185,19 +204,23 @@ Write-Host "Tools..."
 CheckJust
 CheckPresent rustup "see https://rustup.rs"
 
-Write-Host ""
-Write-Host "Firmware..."
-CheckEspToolchain
-CheckExportEsp
-CheckEspflash
+if ($sections -contains "firmware") {
+    Write-Host ""
+    Write-Host "Firmware..."
+    CheckEspToolchain
+    CheckExportEsp
+    CheckEspflash
+}
 
-Write-Host ""
-Write-Host "Web simulator..."
-CheckNode
-CheckPnpm
-CheckWasmTarget
-CheckWasmBindgen
-CheckWasmOpt
+if ($sections -contains "web") {
+    Write-Host ""
+    Write-Host "Web simulator..."
+    CheckNode
+    CheckPnpm
+    CheckWasmTarget
+    CheckWasmBindgen
+    CheckWasmOpt
+}
 
 Write-Host ""
 if ($ok) {

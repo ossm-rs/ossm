@@ -84,6 +84,11 @@ jobs:
 
       - run: pnpm install
         working-directory: apps/web-tools
+
+      # Fails if CI's tools have drifted from what the repo pins.
+      - name: Check tool versions
+        run: just doctor web
+
       - run: pnpm run build
         working-directory: apps/web-tools
 

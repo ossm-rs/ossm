@@ -84,5 +84,10 @@ jobs:
           tar xzf binaryen.tar.gz
           cp "binaryen-version_$version/bin/wasm-opt.exe" "$CARGO_HOME/bin/"
 
+      # Fails if CI's tools have drifted from what the repo pins. Node and pnpm
+      # aren't set up here, so only the firmware tools.
+      - name: Check tool versions
+        run: just doctor firmware
+
       - name: Build all
         run: just build-all

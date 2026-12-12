@@ -43,14 +43,14 @@ web-tools: build-wasm
 [parallel]
 build-all: (build "ossm-alt") (build "waveshare") (build "seeed-xiao") (build "ossm-reference") build-wasm
 
-# Check that all required tools are installed
+# Check that the required tools are installed: all of them, or only these sections (firmware, web)
 [unix]
-doctor:
-    scripts/doctor.sh
+doctor *sections:
+    scripts/doctor.sh {{ sections }}
 
 [windows]
-doctor:
-    powershell.exe -NoLogo -ExecutionPolicy Bypass -File scripts/doctor.ps1
+doctor *sections:
+    powershell.exe -NoLogo -ExecutionPolicy Bypass -File scripts/doctor.ps1 {{ sections }}
 
 # Focus rust-analyzer on a firmware crate by generating editor settings from templates
 [unix]

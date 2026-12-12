@@ -91,6 +91,10 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # Fails if CI's tools have drifted from what the repo pins.
+      - name: Check tool versions
+        run: just doctor firmware
+
       - name: Validate firmware binary
         run: espflash save-image --merge --chip ${{ matrix.chip }} --partition-table ${{ matrix.path }}/partitions.csv ${{ matrix.path }}/target/${{ matrix.target }}/release/${{ matrix.firmware }} ${{ matrix.firmware }}.bin
 
