@@ -206,9 +206,10 @@ pub async fn ble_events_task(
                     },
                 }
 
-                // Only pattern mode moves the motor; other modes reject this.
-                let _ = remote.send(PatternEvent::Stop).await;
-                info!("BLE session ended, stopping engine");
+                // Gone for whatever reason, nothing connected can stop the
+                // machine any more: the active mode decides what to do.
+                info!("BLE session ended");
+                remote.lost().await;
             }
             Err(err) => {
                 error!("[adv] error: {:?}", err);
