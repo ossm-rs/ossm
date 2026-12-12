@@ -180,7 +180,7 @@ impl Platform for Esp32s3 {
         limits: &MotionLimits,
     ) {
         let (wifi, bt) = self.radio.take().expect("start_remotes runs once");
-        let radr = remotes.handle(RemoteId::Radr, Scope::new().sends::<PatternInput>().switches());
+        let radr = remotes.handle(RemoteId::Radr, Scope::new().sends::<PatternInput>().switches_modes());
         radio::start(&self.spawner, wifi, bt, radr, patterns, limits);
     }
 }

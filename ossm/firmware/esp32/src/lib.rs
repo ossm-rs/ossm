@@ -187,7 +187,7 @@ where
         _limits: &MotionLimits,
     ) {
         let bt = self.bt.take().expect("start_remotes runs once");
-        let radr = remotes.handle(RemoteId::Radr, Scope::new().sends::<PatternInput>().switches());
+        let radr = remotes.handle(RemoteId::Radr, Scope::new().sends::<PatternInput>().switches_modes());
         radio::start(&self.spawner, bt, radr);
     }
 }

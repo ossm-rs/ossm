@@ -31,7 +31,7 @@ pub enum RemoteId {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scope {
     sends: InputKinds,
-    switches: bool,
+    switches_modes: bool,
 }
 
 impl Scope {
@@ -39,7 +39,7 @@ impl Scope {
     pub const fn new() -> Self {
         Self {
             sends: InputKinds::NONE,
-            switches: false,
+            switches_modes: false,
         }
     }
 
@@ -52,9 +52,9 @@ impl Scope {
     }
 
     /// Also allow switching modes.
-    pub const fn switches(self) -> Self {
+    pub const fn switches_modes(self) -> Self {
         Self {
-            switches: true,
+            switches_modes: true,
             ..self
         }
     }
@@ -177,7 +177,7 @@ pub struct Status<K> {
 /// Given only to the platform, which hands each remote adapter a
 /// [`RemoteHandle`] scoped to what that remote may do.
 pub struct Remotes<K: 'static> {
-    pub(crate) sup: &'static Supervisor<K>,
+    pub(crate) supervisor: &'static Supervisor<K>,
 }
 
 impl<K> Remotes<K>
@@ -190,7 +190,7 @@ where
     /// keeps it in a `StaticCell`.
     pub fn handle(&self, id: RemoteId, scope: Scope) -> RemoteHandle<K> {
         RemoteHandle {
-            sup: self.sup,
+            supervisor: self.supervisor,
             id,
             scope,
         }
@@ -204,7 +204,7 @@ where
 /// Adapters decide what to report back to their remote; a third-party
 /// remote may need a rejection swallowed to stay compatible.
 pub struct RemoteHandle<K: 'static> {
-    sup: &'static Supervisor<K>,
+    supervisor: &'static Supervisor<K>,
     id: RemoteId,
     scope: Scope,
 }
@@ -227,7 +227,7 @@ where
         if !self.scope.sends.contains(request.kind()) {
             return Err(Rejected::NotAllowed);
         }
-        let inputs = &self.sup.inputs;
+        let inputs = &self.supervisor.inputs;
         match request {
             Request::Pattern(message) => inputs.deliver(self.id, message).await,
         }
@@ -241,29 +241,29 @@ where
     /// running leaves it running. Modes the firmware did not register
     /// are rejected.
     pub async fn switch(&self, mode: impl Into<ModeKey<K>>) -> Result<(), Rejected> {
-        if !self.scope.switches {
+        if !self.scope.switches_modes {
             return Err(Rejected::NotAllowed);
         }
-        let sup = self.sup;
+        let supervisor = self.supervisor;
         let mode = mode.into();
-        if !sup.is_registered(mode) {
+        if !supervisor.is_registered(mode) {
             return Err(Rejected::NotAccepted);
         }
 
         // Always signal, even if `mode` looks current: the supervisor may
         // already be leaving it for an earlier request.
-        let ticket = sup.request_seq.fetch_add(1, Ordering::Relaxed) + 1;
-        sup.request.signal(mode);
+        let ticket = supervisor.request_seq.fetch_add(1, Ordering::Relaxed) + 1;
+        supervisor.request.signal(mode);
 
         let deadline = Instant::now() + SWITCH_TIMEOUT;
         loop {
             Timer::after(SWITCH_POLL).await;
-            let current = sup.current();
-            let settled = !sup.leaving.load(Ordering::Relaxed) && !sup.request.signaled();
+            let current = supervisor.current();
+            let settled = !supervisor.leaving.load(Ordering::Relaxed) && !supervisor.request.signaled();
             if current == mode && settled {
                 return Ok(());
             }
-            if sup.request_seq.load(Ordering::Relaxed) != ticket {
+            if supervisor.request_seq.load(Ordering::Relaxed) != ticket {
                 return Err(Rejected::Superseded);
             }
             if Instant::now() >= deadline {
@@ -273,9 +273,9 @@ where
     }
 
     pub fn status(&self) -> Status<K> {
-        let patterns = self.sup.patterns;
+        let patterns = self.supervisor.patterns;
         Status {
-            mode: self.sup.current(),
+            mode: self.supervisor.current(),
             engine: patterns.phase(),
             pattern: patterns.state(),
         }
@@ -289,6 +289,6 @@ where
         &self,
     ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
     {
-        self.sup.patterns.subscribe()
+        self.supervisor.patterns.subscribe()
     }
 }

@@ -225,7 +225,7 @@ where
             }
             start => start,
         };
-        let sup: &'static Supervisor<K> = self.0.init(Supervisor {
+        let supervisor: &'static Supervisor<K> = self.0.init(Supervisor {
             request: Signal::new(),
             request_seq: AtomicU32::new(0),
             current: Mutex::new(Cell::new(start)),
@@ -234,7 +234,7 @@ where
             patterns,
             registered,
         });
-        (ModeRunner { sup, list: modes.list }, Remotes { sup })
+        (ModeRunner { supervisor, list: modes.list }, Remotes { supervisor })
     }
 }
 
@@ -275,7 +275,7 @@ where
 
 /// Drives the modes, consumed by [`run`](Self::run).
 pub struct ModeRunner<K: 'static, L> {
-    sup: &'static Supervisor<K>,
+    supervisor: &'static Supervisor<K>,
     list: L,
 }
 
@@ -292,19 +292,19 @@ where
     /// not interrupt it. A mode that returns on its own stays current;
     /// the supervisor makes the motor safe and waits for the next request.
     pub async fn run(self, motion: MotionSender, patterns: PatternRunner) -> ! {
-        let sup = self.sup;
-        let ctx = ModeCtx::new(motion, patterns, sup.patterns, &sup.inputs);
-        let mut mode = sup.current();
+        let supervisor = self.supervisor;
+        let ctx = ModeCtx::new(motion, patterns, supervisor.patterns, &supervisor.inputs);
+        let mut mode = supervisor.current();
 
         loop {
-            sup.current.lock(|cell| cell.set(mode));
-            sup.leaving.store(false, Ordering::Relaxed);
+            supervisor.current.lock(|cell| cell.set(mode));
+            supervisor.leaving.store(false, Ordering::Relaxed);
 
             log::info!("Entering mode {:?}", mode);
             let mut next = {
                 let mut run = pin!(run_mode(&self.list, mode, &ctx));
                 loop {
-                    match select(run.as_mut(), sup.request.wait()).await {
+                    match select(run.as_mut(), supervisor.request.wait()).await {
                         Either::First(()) => break None,
                         Either::Second(next) if next == mode => continue,
                         Either::Second(next) => break Some(next),
@@ -313,14 +313,14 @@ where
             };
 
             log::info!("Leaving mode {:?}", mode);
-            sup.leaving.store(next.is_some(), Ordering::Relaxed);
+            supervisor.leaving.store(next.is_some(), Ordering::Relaxed);
             make_safe(&ctx.motion).await;
 
             while next.is_none_or(|next| next == mode) {
-                next = Some(sup.request.wait().await);
+                next = Some(supervisor.request.wait().await);
             }
 
-            sup.leaving.store(true, Ordering::Relaxed);
+            supervisor.leaving.store(true, Ordering::Relaxed);
             mode = next.unwrap();
         }
     }
