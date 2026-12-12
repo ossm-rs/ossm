@@ -30,6 +30,13 @@ jobs:
           version="$(jq -er '."esp-toolchain"' toolchain-versions.json)"
           echo "ESP_TOOLCHAIN_VERSION=$version" >> "$GITHUB_ENV"
 
+      # xtensa-toolchain extracts its downloads with unzip, which Git for
+      # Windows stopped shipping in 2.56.1.windows.2. Remove this once the
+      # runner image or the action no longer needs it:
+      # https://github.com/actions/runner-images/issues/15504
+      - name: Install unzip
+        run: choco install unzip -y --no-progress
+
       - uses: esp-rs/xtensa-toolchain@v1.5
         with:
           version: ${{ env.ESP_TOOLCHAIN_VERSION }}
