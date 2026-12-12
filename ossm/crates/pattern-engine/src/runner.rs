@@ -34,25 +34,18 @@ impl RunnerState {
 /// Driver capability for the pattern engine.
 ///
 /// Produced by [`PatternEngine::split`](crate::PatternEngine::split).
-/// Drives the engine's main loop via [`run`](Self::run). The loop
-/// only returns if the host future is dropped (e.g. a mode switch),
-/// at which point the runner is free for another `run` call. Each
-/// call starts fresh: events queued while no run was active are
-/// discarded, speed is reset to zero, and the engine reports
-/// [`EnginePhase::Idle`] both on entry and once the run's future is
-/// dropped.
+/// Drives the engine's main loop via [`run`](Self::run), which never
+/// returns: to stop the engine, drop the future and the engine with it.
+/// A new engine starts idle with the default state, so nothing carries
+/// over from an earlier one.
 ///
-/// The runner carries no state of its own; "currently running" is a
-/// property of the in-flight future, not the type. Spawning two
-/// concurrent `run`s on the same runner would compete for the engine's
-/// command channel; by convention only one caller (the active mode, or
-/// the firmware boot path) drives a runner at a time.
-pub struct PatternRunner {
-    engine: &'static PatternEngine,
+/// Only one `run` per engine at a time: two would compete for its events.
+pub struct PatternRunner<'a> {
+    engine: &'a PatternEngine,
 }
 
-impl PatternRunner {
-    pub(crate) fn new(engine: &'static PatternEngine) -> Self {
+impl<'a> PatternRunner<'a> {
+    pub(crate) fn new(engine: &'a PatternEngine) -> Self {
         Self { engine }
     }
 
@@ -71,18 +64,6 @@ impl PatternRunner {
         let engine = self.engine;
         let pattern_state = &engine.state;
         let mut state = RunnerState::Idle;
-
-        // Events sent while no run was active (e.g. a remote pressing
-        // play during another mode) must not replay when this run starts.
-        while engine.events.try_receive().is_ok() {}
-        // Never resume at a speed set before this run, however it started.
-        pattern_state.sender().send_modify(|opt| {
-            if let Some(state) = opt {
-                state.speed = 0.0;
-            }
-        });
-        store_and_publish(engine, EnginePhase::Idle);
-        let _idle_on_drop = IdleOnDrop(engine);
 
         loop {
             match state {
@@ -225,16 +206,6 @@ async fn resume_motion(motion: &MotionSender) -> bool {
     }
     motion.state().phase != MotionPhase::Paused
         || motion.resume().await != StateResponse::Fault
-}
-
-/// Publishes [`EnginePhase::Idle`] when a run's future is dropped, so
-/// observers don't keep reporting a pattern that is no longer driven.
-struct IdleOnDrop(&'static PatternEngine);
-
-impl Drop for IdleOnDrop {
-    fn drop(&mut self) {
-        store_and_publish(self.0, EnginePhase::Idle);
-    }
 }
 
 fn set_state(engine: &PatternEngine, current: &mut RunnerState, new_state: RunnerState) {

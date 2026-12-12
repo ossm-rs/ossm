@@ -1346,7 +1346,6 @@ version = "0.1.0"
 dependencies = [
  "modes",
  "ossm-core",
- "pattern-engine",
  "static_cell",
 ]
 

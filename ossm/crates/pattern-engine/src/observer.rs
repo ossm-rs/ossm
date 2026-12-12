@@ -15,12 +15,12 @@ use crate::input::PatternState;
 /// and read the current pattern state, but cannot issue commands.
 ///
 /// Not [`Clone`] and not publicly constructible.
-pub struct PatternObserver {
-    engine: &'static PatternEngine,
+pub struct PatternObserver<'a> {
+    engine: &'a PatternEngine,
 }
 
-impl PatternObserver {
-    pub(crate) fn new(engine: &'static PatternEngine) -> Self {
+impl<'a> PatternObserver<'a> {
+    pub(crate) fn new(engine: &'a PatternEngine) -> Self {
         Self { engine }
     }
 
@@ -42,7 +42,7 @@ impl PatternObserver {
     /// Returns `Err` if all subscriber slots are in use.
     pub fn subscribe(
         &self,
-    ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
+    ) -> Result<Subscriber<'a, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
     {
         self.engine.phase_channel.subscriber()
     }

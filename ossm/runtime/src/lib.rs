@@ -18,12 +18,11 @@
 use modes::{Entry, ModeList, Modes};
 use ossm_core::MotionChannels;
 use ossm_core::fault;
-use pattern_engine::PatternEngine;
 use static_cell::StaticCell;
 
 pub use modes::{
     Activity, Input, LostEvent, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput,
-    Patterns, Received, RemoteLost, StatusLight, SupervisorCell, patterns,
+    Received, RemoteLost, StatusLight, SupervisorCell, patterns,
 };
 
 pub mod platform;
@@ -42,7 +41,6 @@ pub mod motion {
 use platform::Platform;
 
 static CHANNELS: StaticCell<MotionChannels> = StaticCell::new();
-static ENGINE: StaticCell<PatternEngine> = StaticCell::new();
 
 /// OSSM firmware on platform `P`, with the modes registered so far.
 pub struct Ossm<P: Platform, L> {
@@ -89,12 +87,11 @@ where
     /// Set up the platform and run the modes for the rest of the program,
     /// keeping the mode supervisor in `supervisor`.
     ///
-    /// Can only be called once: the motion channels, pattern engine and
-    /// supervisor it creates are unique to the program.
+    /// Can only be called once: the motion channels and supervisor it
+    /// creates are unique to the program.
     pub async fn run(mut self, supervisor: &'static SupervisorCell<P::Key>) -> ! {
         let (receiver, motion_observer, motion) = CHANNELS.init(MotionChannels::new()).split();
-        let (pattern_runner, _, patterns) = ENGINE.init(PatternEngine::new()).split();
-        let (modes, remotes) = supervisor.init(self.modes, patterns);
+        let (modes, remotes) = supervisor.init(self.modes);
         let activity = modes.activity_observer();
 
         let hardware = match self.platform.init().await {
@@ -115,6 +112,6 @@ where
         self.platform.start_indicator(motion_observer, activity);
         self.platform.start_remotes(remotes, &hardware.limits);
 
-        modes.run(motion, pattern_runner).await
+        modes.run(motion).await
     }
 }

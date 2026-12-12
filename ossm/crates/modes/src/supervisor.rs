@@ -10,7 +10,6 @@ use embassy_sync::blocking_mutex::Mutex;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use ossm::{MotionPhase, MotionSender};
-use pattern_engine::{PatternRunner, PatternSender};
 use static_cell::StaticCell;
 
 use crate::activity::{ActivityObserver, ActivitySlot};
@@ -128,7 +127,7 @@ where
 /// let modes = Modes::new()
 ///     .mode(AppMode::Patterns, patterns)
 ///     .start_in(AppMode::Patterns);
-/// let (runner, remotes) = SUPERVISOR.init(modes, pattern_sender);
+/// let (runner, remotes) = SUPERVISOR.init(modes);
 /// ```
 pub struct Modes<K, L> {
     list: L,
@@ -202,17 +201,9 @@ where
     /// Start supervising `modes`. Returns the runner that drives them and
     /// the source of remote adapters' handles.
     ///
-    /// `patterns` is temporary: the supervisor only carries it for the
-    /// patterns mode and for [`RemoteHandle::status`](crate::RemoteHandle::status),
-    /// and it goes once the patterns mode owns its engine.
-    ///
     /// The supervisor lives here for the rest of the program. Panics if
     /// already initialised.
-    pub fn init<L: ModeList<K>>(
-        &'static self,
-        modes: Modes<K, L>,
-        patterns: PatternSender,
-    ) -> (ModeRunner<K, L>, Remotes<K>) {
+    pub fn init<L: ModeList<K>>(&'static self, modes: Modes<K, L>) -> (ModeRunner<K, L>, Remotes<K>) {
         let mut registered = heapless::Vec::new();
         modes.list.keys(&mut |key| {
             if registered.push(key).is_err() {
@@ -233,7 +224,6 @@ where
             leaving: AtomicBool::new(false),
             inputs: Inputs::new(),
             activity: ActivitySlot::new(),
-            patterns,
             registered,
         });
         (ModeRunner { supervisor, list: modes.list }, Remotes { supervisor })
@@ -252,14 +242,6 @@ pub(crate) struct Supervisor<K> {
     pub(crate) leaving: AtomicBool,
     pub(crate) inputs: Inputs,
     pub(crate) activity: ActivitySlot,
-    /// Owned here so nothing outside the supervisor can command the
-    /// engine: modes borrow it through [`Patterns`](crate::Patterns), and
-    /// remotes only read engine status through a
-    /// [`RemoteHandle`](crate::RemoteHandle).
-    ///
-    /// Temporary: the supervisor knows nothing about patterns once the
-    /// patterns mode creates its engine on entry and drops it on exit.
-    pub(crate) patterns: PatternSender,
     registered: heapless::Vec<K, MAX_MODES>,
 }
 
@@ -303,15 +285,9 @@ where
     /// Requests for the mode that is already running are ignored and do
     /// not interrupt it. A mode that returns on its own stays current;
     /// the supervisor makes the motor safe and waits for the next request.
-    pub async fn run(self, motion: MotionSender, patterns: PatternRunner) -> ! {
+    pub async fn run(self, motion: MotionSender) -> ! {
         let supervisor = self.supervisor;
-        let ctx = ModeCtx::new(
-            motion,
-            patterns,
-            &supervisor.patterns,
-            &supervisor.inputs,
-            &supervisor.activity,
-        );
+        let ctx = ModeCtx::new(motion, &supervisor.inputs, &supervisor.activity);
         let mut mode = supervisor.current();
 
         loop {

@@ -2,10 +2,9 @@ use core::fmt::Debug;
 use core::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-use embassy_sync::pubsub::{self, Subscriber};
 use embassy_sync::signal::Signal;
 use embassy_time::{Duration, Instant, Timer, with_timeout};
-use pattern_engine::{EnginePhase, PatternEvent, PatternState, PatternUpdate};
+use pattern_engine::{PatternEvent, PatternUpdate};
 
 use crate::extract::Subscriptions;
 use crate::input::{InputKind, InputKinds, Message, PatternInput, Slots};
@@ -178,14 +177,6 @@ impl Inputs {
     }
 }
 
-/// What remotes can show about the machine.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Status<K> {
-    pub mode: ModeKey<K>,
-    pub engine: EnginePhase,
-    pub pattern: PatternState,
-}
-
 /// Where the platform gets each remote's handle from.
 ///
 /// Given only to the platform, which hands each remote adapter a
@@ -289,24 +280,10 @@ where
         }
     }
 
-    pub fn status(&self) -> Status<K> {
-        let patterns = &self.supervisor.patterns;
-        Status {
-            mode: self.supervisor.current(),
-            engine: patterns.phase(),
-            pattern: patterns.state(),
-        }
-    }
-
-    /// Subscribe to pattern engine phase transitions, as a cue to re-read
-    /// [`status`](Self::status).
-    ///
-    /// Returns `Err` if all subscriber slots are in use.
-    pub fn subscribe_engine(
-        &self,
-    ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
-    {
-        self.supervisor.patterns.subscribe()
+    /// The mode that is running, or was last asked to run while the
+    /// supervisor is still leaving the previous one.
+    pub fn mode(&self) -> ModeKey<K> {
+        self.supervisor.current()
     }
 }
 

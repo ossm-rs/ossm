@@ -10,7 +10,7 @@ use esp_radio::esp_now::{
     BROADCAST_ADDRESS, EspNowManager, EspNowReceiver, EspNowSender, PeerInfo,
 };
 use log::{error, info, warn};
-use modes::{OssmMode, Rejected, RemoteHandle};
+use modes::{OssmMode, Rejected, RemoteHandle, pattern_status};
 use pattern_engine::{EnginePhase, PatternEvent, PatternUpdate};
 use portable_atomic::{AtomicU32, AtomicU64};
 use static_cell::StaticCell;
@@ -270,7 +270,7 @@ async fn receiver_task(
                     CURRENT_PATTERN_IDX.store(engine_idx, Ordering::Release);
                     // Picking a pattern while off only selects it for the
                     // next On; it doesn't start the machine.
-                    if matches!(remote.status().engine, EnginePhase::Playing(_)) {
+                    if matches!(pattern_status().phase, EnginePhase::Playing(_)) {
                         info!("Switching to pattern {}", engine_idx);
                         let _ = remote.send(PatternEvent::Play(engine_idx as usize)).await;
                     }

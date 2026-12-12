@@ -1,5 +1,4 @@
 use ossm::MotionSender;
-use pattern_engine::{PatternRunner, PatternSender};
 
 use crate::Mode;
 use crate::activity::{Activity, ActivitySlot};
@@ -11,8 +10,6 @@ use crate::remote::Inputs;
 /// modes reach it only through their extractors.
 pub struct ModeCtx {
     pub(crate) motion: MotionSender,
-    pub(crate) patterns: PatternRunner,
-    pub(crate) pattern_sender: &'static PatternSender,
     pub(crate) inputs: &'static Inputs,
     pub(crate) activity: &'static ActivitySlot,
 }
@@ -20,15 +17,11 @@ pub struct ModeCtx {
 impl ModeCtx {
     pub(crate) fn new(
         motion: MotionSender,
-        patterns: PatternRunner,
-        pattern_sender: &'static PatternSender,
         inputs: &'static Inputs,
         activity: &'static ActivitySlot,
     ) -> Self {
         Self {
             motion,
-            patterns,
-            pattern_sender,
             inputs,
             activity,
         }
