@@ -72,6 +72,16 @@ jobs:
           $env:BINSTALL_VERSION = (Get-Content toolchain-versions.json -Raw | ConvertFrom-Json).'cargo-binstall'
           Invoke-Expression (Invoke-WebRequest -UseBasicParsing "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$($env:BINSTALL_VERSION)/install-from-binstall-release.ps1").Content
 
+      # Not needed to build, but part of the firmware toolchain that
+      # `just doctor firmware` checks below.
+      - name: Install espflash
+        shell: bash
+        run: |
+          version="$(jq -er '.espflash' toolchain-versions.json)"
+          cargo binstall espflash --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       # The CLI must exactly match the wasm-bindgen crate the bindings lock.
       - name: Install wasm-bindgen-cli
         shell: bash
