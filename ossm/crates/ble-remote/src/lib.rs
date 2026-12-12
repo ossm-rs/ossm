@@ -17,7 +17,7 @@ use embassy_time::{Duration, Ticker, Timer};
 use esp_radio::ble::controller::BleConnector;
 use heapless::String;
 use log::{debug, error, info, warn};
-use modes::{ModeKey, OssmMode, Rejected, RemoteHandle, Request, Status};
+use modes::{ModeKey, OssmMode, Rejected, RemoteHandle, Status};
 use pattern_engine::{EnginePhase, PatternEvent, PatternUpdate, pattern_description, pattern_list};
 use static_cell::StaticCell;
 use trouble_host::prelude::*;
@@ -497,7 +497,7 @@ async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
             // Already stopped.
             ModeKey::Idle => true,
         },
-        BleCommand::SetPattern(idx) => match send(remote, PatternEvent::Play(idx)).await {
+        BleCommand::SetPattern(idx) => match remote.send(PatternEvent::Play(idx)).await {
             Ok(()) => {
                 LAST_PATTERN.store(idx, Ordering::Relaxed);
                 true
@@ -512,7 +512,7 @@ async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
                 | Rejected::Invalid,
             ) => false,
         },
-        BleCommand::Update(update) => match send(remote, update).await {
+        BleCommand::Update(update) => match remote.send(update).await {
             Ok(()) => true,
             // Values sent outside pattern mode are dropped: pattern mode
             // starts at speed 0, so a dropped value can't make it faster.
@@ -538,13 +538,9 @@ async fn start_patterns(remote: &'static Remote) -> bool {
         EnginePhase::Playing(_) | EnginePhase::Paused(_) | EnginePhase::Homing => true,
         EnginePhase::Idle | EnginePhase::Ready => {
             let idx = LAST_PATTERN.load(Ordering::Relaxed);
-            send(remote, PatternEvent::Play(idx)).await.is_ok()
+            remote.send(PatternEvent::Play(idx)).await.is_ok()
         }
     }
-}
-
-async fn send(remote: &'static Remote, request: impl Into<Request>) -> Result<(), Rejected> {
-    remote.send(request).await
 }
 
 pub fn is_ble_connected() -> bool {
