@@ -17,7 +17,7 @@ pub fn start(
     spawner: &Spawner,
     wifi: WIFI<'static>,
     bt: BT<'static>,
-    remote: &'static RemoteHandle<OssmMode>,
+    remote: RemoteHandle<OssmMode>,
     patterns: &'static PatternSender,
     limits: &MotionLimits,
 ) {

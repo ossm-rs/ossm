@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 use core::cell::Cell;
 use core::fmt::{self, Debug};
 use core::future::Future;
@@ -12,6 +11,7 @@ use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::signal::Signal;
 use ossm::{MotionPhase, MotionSender};
 use pattern_engine::{PatternRunner, PatternSender};
+use static_cell::StaticCell;
 
 use crate::remote::{Inputs, Remotes};
 use crate::sealed;
@@ -121,12 +121,13 @@ where
 }
 
 /// The modes a firmware can switch between, and the one it starts in.
+/// A [`SupervisorCell`] runs them.
 ///
 /// ```ignore
-/// let (runner, remotes) = Modes::new()
+/// let modes = Modes::new()
 ///     .mode(AppMode::Patterns, patterns)
-///     .start_in(AppMode::Patterns)
-///     .split(pattern_sender);
+///     .start_in(AppMode::Patterns);
+/// let (runner, remotes) = SUPERVISOR.init(modes, pattern_sender);
 /// ```
 pub struct Modes<K, L> {
     list: L,
@@ -174,27 +175,57 @@ where
             ..self
         }
     }
+}
 
-    /// Split into the runner that drives the modes and the source of
-    /// remote adapters' handles.
+/// Where the mode supervisor lives, filled by [`init`](Self::init).
+///
+/// A `static` can't be generic, so code that is generic over the mode key
+/// can't declare one for the supervisor. The firmware, which knows the key
+/// type, declares the cell and passes it in:
+///
+/// ```ignore
+/// static SUPERVISOR: SupervisorCell<OssmMode> = SupervisorCell::new();
+/// ```
+pub struct SupervisorCell<K: 'static>(StaticCell<Supervisor<K>>);
+
+impl<K> SupervisorCell<K> {
+    pub const fn new() -> Self {
+        Self(StaticCell::new())
+    }
+}
+
+impl<K> SupervisorCell<K>
+where
+    K: Copy + PartialEq + Debug + 'static,
+{
+    /// Start supervising `modes`. Returns the runner that drives them and
+    /// the source of remote adapters' handles.
     ///
-    /// Call once: the supervisor they share lives for the rest of the
-    /// program.
-    pub fn split(self, patterns: &'static PatternSender) -> (ModeRunner<K, L>, Remotes<K>) {
+    /// `patterns` is temporary: the supervisor only carries it for the
+    /// patterns mode and for [`RemoteHandle::status`](crate::RemoteHandle::status),
+    /// and it goes once the patterns mode owns its engine.
+    ///
+    /// The supervisor lives here for the rest of the program. Panics if
+    /// already initialised.
+    pub fn init<L: ModeList<K>>(
+        &'static self,
+        modes: Modes<K, L>,
+        patterns: &'static PatternSender,
+    ) -> (ModeRunner<K, L>, Remotes<K>) {
         let mut registered = heapless::Vec::new();
-        self.list.keys(&mut |key| {
+        modes.list.keys(&mut |key| {
             if registered.push(key).is_err() {
                 log::error!("More than {} modes registered; {:?} cannot be switched to", MAX_MODES, key);
             }
         });
-        let start = match self.start {
-            ModeKey::Custom(key) if !self.list.contains(key) => {
+        let start = match modes.start {
+            ModeKey::Custom(key) if !modes.list.contains(key) => {
                 log::error!("Start mode {:?} is not registered; starting in Idle", key);
                 ModeKey::Idle
             }
             start => start,
         };
-        let sup: &'static Supervisor<K> = Box::leak(Box::new(Supervisor {
+        let sup: &'static Supervisor<K> = self.0.init(Supervisor {
             request: Signal::new(),
             request_seq: AtomicU32::new(0),
             current: Mutex::new(Cell::new(start)),
@@ -202,8 +233,8 @@ where
             inputs: Inputs::new(),
             patterns,
             registered,
-        }));
-        (ModeRunner { sup, list: self.list }, Remotes { sup })
+        });
+        (ModeRunner { sup, list: modes.list }, Remotes { sup })
     }
 }
 
@@ -218,8 +249,10 @@ pub(crate) struct Supervisor<K> {
     /// entered, so `current` is not mistaken for where the machine stays.
     pub(crate) leaving: AtomicBool,
     pub(crate) inputs: Inputs,
-    /// Shared with remotes that still drive the engine directly, until
-    /// every remote goes through a [`RemoteHandle`](crate::RemoteHandle).
+    /// Temporary: the supervisor knows nothing about patterns once the
+    /// patterns mode creates its engine on entry and drops it on exit.
+    /// Until then it passes this to the patterns mode and to
+    /// [`RemoteHandle::status`](crate::RemoteHandle::status).
     pub(crate) patterns: &'static PatternSender,
     registered: heapless::Vec<K, MAX_MODES>,
 }

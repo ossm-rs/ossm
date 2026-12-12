@@ -6,7 +6,7 @@ use ossm::platform::RemoteHandle;
 
 use crate::mk_static;
 
-pub fn start(spawner: &Spawner, bt: BT<'static>, remote: &'static RemoteHandle<OssmMode>) {
+pub fn start(spawner: &Spawner, bt: BT<'static>, remote: RemoteHandle<OssmMode>) {
     let radio = &*mk_static!(
         esp_radio::Controller<'static>,
         esp_radio::init().expect("Failed to initialize radio controller")

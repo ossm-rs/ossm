@@ -101,8 +101,9 @@ fn get_pattern_description(index: usize) -> String<MAX_PATTERN_LENGTH> {
 pub fn start(
     spawner: &Spawner,
     connector: BleConnector<'static>,
-    remote: &'static Remote,
+    remote: Remote,
 ) {
+    let remote = &*mk_static!(Remote, remote);
     let bt_controller: ExternalController<_, 20> = ExternalController::new(connector);
 
     let resources = mk_static!(HostResources<DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX>, HostResources::new());

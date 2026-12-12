@@ -1,4 +1,3 @@
-use alloc::boxed::Box;
 use core::fmt::Debug;
 use core::sync::atomic::{AtomicU8, Ordering};
 
@@ -187,14 +186,14 @@ where
 {
     /// A handle for the remote `id`, limited to `scope`.
     ///
-    /// Call once per remote at boot: each handle lives for the rest of
-    /// the program.
-    pub fn handle(&self, id: RemoteId, scope: Scope) -> &'static RemoteHandle<K> {
-        Box::leak(Box::new(RemoteHandle {
+    /// Call once per remote at boot. An adapter that hands it to tasks
+    /// keeps it in a `StaticCell`.
+    pub fn handle(&self, id: RemoteId, scope: Scope) -> RemoteHandle<K> {
+        RemoteHandle {
             sup: self.sup,
             id,
             scope,
-        }))
+        }
     }
 }
 

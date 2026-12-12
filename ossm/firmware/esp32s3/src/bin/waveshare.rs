@@ -2,9 +2,11 @@
 #![no_main]
 
 use {esp_backtrace as _, esp_println as _};
-use ossm::{Ossm, OssmMode, patterns};
+use ossm::{Ossm, OssmMode, SupervisorCell, patterns};
 
 esp_bootloader_esp_idf::esp_app_desc!();
+
+static SUPERVISOR: SupervisorCell<OssmMode> = SupervisorCell::new();
 
 #[esp_rtos::main]
 async fn main(spawner: embassy_executor::Spawner) {
@@ -33,6 +35,6 @@ async fn main(spawner: embassy_executor::Spawner) {
     Ossm::new(esp32s3::Esp32s3::new(spawner, config))
         .mode(OssmMode::Patterns, patterns)
         .start_in(OssmMode::Patterns)
-        .run()
+        .run(&SUPERVISOR)
         .await
 }

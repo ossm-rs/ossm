@@ -1248,6 +1248,7 @@ dependencies = [
  "log",
  "ossm-core",
  "pattern-engine",
+ "static_cell",
 ]
 
 [[package]]

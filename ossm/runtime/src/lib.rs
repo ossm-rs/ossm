@@ -2,10 +2,12 @@
 //! them a platform to run on.
 //!
 //! ```ignore
+//! static SUPERVISOR: SupervisorCell<OssmMode> = SupervisorCell::new();
+//!
 //! Ossm::new(Esp32s3::new(spawner, config))
 //!     .mode(OssmMode::Patterns, patterns)
 //!     .start_in(OssmMode::Patterns)
-//!     .run()
+//!     .run(&SUPERVISOR)
 //!     .await
 //! ```
 //!
@@ -20,7 +22,8 @@ use pattern_engine::{PatternEngine, PatternSender};
 use static_cell::StaticCell;
 
 pub use modes::{
-    Input, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput, Patterns, Received, patterns,
+    Input, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput, Patterns, Received,
+    SupervisorCell, patterns,
 };
 
 pub mod platform;
@@ -84,11 +87,12 @@ where
         }
     }
 
-    /// Set up the platform and run the modes for the rest of the program.
+    /// Set up the platform and run the modes for the rest of the program,
+    /// keeping the mode supervisor in `supervisor`.
     ///
     /// Can only be called once: the motion channels, pattern engine and
     /// supervisor it creates are unique to the program.
-    pub async fn run(mut self) -> ! {
+    pub async fn run(mut self, supervisor: &'static SupervisorCell<P::Key>) -> ! {
         let (receiver, motion_observer, motion) = CHANNELS.init(MotionChannels::new()).split();
         let (pattern_runner, pattern_observer, patterns) =
             ENGINE.init(PatternEngine::new()).split();
@@ -110,7 +114,7 @@ where
 
         self.platform.start_indicator(motion_observer, pattern_observer);
         let patterns = PATTERN_SENDER.init(patterns);
-        let (modes, remotes) = self.modes.split(patterns);
+        let (modes, remotes) = supervisor.init(self.modes, patterns);
         self.platform.start_remotes(remotes, patterns, &hardware.limits);
 
         modes.run(motion, pattern_runner).await

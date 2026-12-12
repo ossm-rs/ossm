@@ -1,7 +1,5 @@
 #![no_std]
 
-extern crate alloc;
-
 mod ctx;
 mod extract;
 mod input;
@@ -18,4 +16,4 @@ pub use input::{InputKind, InputKinds, Message, PatternInput, Received};
 pub use mode::Mode;
 pub use ossm_mode::{OssmMode, patterns};
 pub use remote::{Rejected, RemoteHandle, RemoteId, Remotes, Request, Scope, Status};
-pub use supervisor::{Entry, ModeKey, ModeList, ModeRunner, Modes};
+pub use supervisor::{Entry, ModeKey, ModeList, ModeRunner, Modes, SupervisorCell};
