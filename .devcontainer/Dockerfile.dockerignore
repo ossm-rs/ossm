@@ -1,0 +1,9 @@
+# The image only needs the version pins from the repo. Without this, building
+# from the repo root ("context": ".." in devcontainer.json) sends the whole
+# checkout, including target/ and node_modules, to Docker.
+*
+!toolchain-versions.json
+!.nvmrc
+!scripts/wasm-bindgen-version.sh
+!bindings/web-simulator/Cargo.lock
+!bindings/trajectory-recorder/Cargo.lock

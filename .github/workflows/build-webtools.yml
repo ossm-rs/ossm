@@ -18,6 +18,10 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # cargo-binstall: install without asking, and don't send install statistics
+  # to cargo-quickinstall.
+  BINSTALL_NO_CONFIRM: "true"
+  BINSTALL_DISABLE_TELEMETRY: "true"
 
 jobs:
   build:
@@ -34,15 +38,33 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # Prebuilt tools, at the versions pinned in the repo, instead of compiling
+      # them. cargo-binstall's own version is in toolchain-versions.json.
+      - name: Install cargo-binstall
+        shell: bash
+        run: |
+          version="$(jq -er '."cargo-binstall"' toolchain-versions.json)"
+          curl -fsSL "https://raw.githubusercontent.com/cargo-bins/cargo-binstall/v$version/install-from-binstall-release.sh" \
+            | BINSTALL_VERSION="$version" sh
+
       # The CLI must exactly match the wasm-bindgen crate the bindings lock.
       - name: Install wasm-bindgen-cli
         shell: bash
         run: |
           version="$(bash scripts/wasm-bindgen-version.sh)"
-          cargo install wasm-bindgen-cli --locked --version "$version"
+          cargo binstall wasm-bindgen-cli --locked --version "$version"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      # wasm-opt comes from binaryen's own release, at the version pinned in
+      # toolchain-versions.json.
       - name: Install binaryen
-        run: sudo apt-get install -y binaryen
+        shell: bash
+        run: |
+          version="$(jq -er '.binaryen' toolchain-versions.json)"
+          curl -fsSL "https://github.com/WebAssembly/binaryen/releases/download/version_$version/binaryen-version_$version-x86_64-linux.tar.gz" \
+            | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/binaryen-version_$version/bin" >> "$GITHUB_PATH"
 
       - uses: extractions/setup-just@v2
 
@@ -53,15 +75,20 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
-          version: 10
+          package_json_file: apps/web-tools/package.json
       - uses: actions/setup-node@v5
         with:
-          node-version-file: apps/web-tools/.nvmrc
+          node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: apps/web-tools/pnpm-lock.yaml
 
       - run: pnpm install
         working-directory: apps/web-tools
+
+      # Fails if CI's tools have drifted from what the repo pins.
+      - name: Check tool versions
+        run: just doctor web
+
       - run: pnpm run build
         working-directory: apps/web-tools
 

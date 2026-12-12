@@ -39,6 +39,9 @@
           else pkgs.${wasmBindgenAttr} or (throw
             "nixpkgs has no ${wasmBindgenAttr} for the bindings' wasm-bindgen ${wasmBindgenVersion}; run `nix flake update` or change the bindings' wasm-bindgen version");
 
+        # Node's major version comes from .nvmrc, as it does for nvm, fnm and CI.
+        nodejs = pkgs."nodejs_${lib.strings.trim (builtins.readFile ./.nvmrc)}";
+
         # Pinned VSCodium extensions, bump with `nix flake update`
         pinnedExtensions = with pkgs.vscode-extensions; [
           rust-lang.rust-analyzer
@@ -101,7 +104,7 @@
             wasmBindgenCli
             binaryen
 
-            nodejs_22
+            nodejs
             pnpm
 
             jq
@@ -136,14 +139,9 @@
             fi
 
             # The ESP Rust toolchain is too large/custom to package in Nix; espup
-            # downloads it on demand. Prompt the user to run it once if missing.
+            # downloads it on demand. `just doctor` says which version to install.
             if [ ! -f "$HOME/export-esp.sh" ] || ! cargo +esp --version >/dev/null 2>&1; then
-              cat <<'EOF'
-
-ESP toolchain not installed. Run once:
-    espup install --export-file "$HOME/export-esp.sh"
-
-EOF
+              printf '\nESP toolchain not installed. Run `just doctor` to see what to install.\n\n'
             fi
           '';
         };

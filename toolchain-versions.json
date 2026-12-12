@@ -1,0 +1,7 @@
+{
+  "esp-toolchain": "1.94.0.2",
+  "espflash": "4.4.0",
+  "binaryen": "129",
+  "cargo-binstall": "1.29.0",
+  "just-minimum": "1.42.0"
+}
