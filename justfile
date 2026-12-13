@@ -15,6 +15,10 @@ build variant motor="":
 flash variant motor="":
     cargo run --quiet -p ossm-flash -- {{ variant }} {{ if motor != "" { "--motor " + motor } else { "" } }}
 
+# Run the host tests. The remote crates are left out: they need an ESP chip feature to build.
+test:
+    cargo test --workspace --exclude ble-remote --exclude ossm-m5-remote
+
 
 # WASM Simulator
 [working-directory: 'bindings/web-simulator']

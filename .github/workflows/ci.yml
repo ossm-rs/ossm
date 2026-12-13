@@ -26,6 +26,23 @@ jobs:
         with:
           GITHUB_TOKEN: ${{ github.token }}
 
+  test:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - uses: extractions/setup-just@v2
+
+      - name: Run tests
+        run: just test
+
   build-firmware:
     uses: ./.github/workflows/build-firmware.yml
     with:
