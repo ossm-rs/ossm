@@ -22,8 +22,8 @@ use pattern_engine::PatternEngine;
 use static_cell::StaticCell;
 
 pub use modes::{
-    Input, LostEvent, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput, Patterns,
-    Received, RemoteLost, SupervisorCell, patterns,
+    Activity, Input, LostEvent, Mode, ModeKey, Motion, MotionStatus, OssmMode, PatternInput,
+    Patterns, Received, RemoteLost, StatusLight, SupervisorCell, patterns,
 };
 
 pub mod platform;
@@ -93,13 +93,14 @@ where
     /// supervisor it creates are unique to the program.
     pub async fn run(mut self, supervisor: &'static SupervisorCell<P::Key>) -> ! {
         let (receiver, motion_observer, motion) = CHANNELS.init(MotionChannels::new()).split();
-        let (pattern_runner, pattern_observer, patterns) =
-            ENGINE.init(PatternEngine::new()).split();
+        let (pattern_runner, _, patterns) = ENGINE.init(PatternEngine::new()).split();
+        let (modes, remotes) = supervisor.init(self.modes, patterns);
+        let activity = modes.activity_observer();
 
         let hardware = match self.platform.init().await {
             Ok(hardware) => hardware,
             Err(error) => {
-                self.platform.start_indicator(motion_observer, pattern_observer);
+                self.platform.start_indicator(motion_observer, activity);
                 fault::halt(error).await
             }
         };
@@ -111,8 +112,7 @@ where
         );
         self.platform.start_motion(controller).await;
 
-        self.platform.start_indicator(motion_observer, pattern_observer);
-        let (modes, remotes) = supervisor.init(self.modes, patterns);
+        self.platform.start_indicator(motion_observer, activity);
         self.platform.start_remotes(remotes, &hardware.limits);
 
         modes.run(motion, pattern_runner).await

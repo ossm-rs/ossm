@@ -5,11 +5,11 @@ edition = "2024"
 
 [features]
 default = ["runtime"]
-runtime = ["dep:ossm", "dep:pattern-engine", "dep:embassy-time", "dep:log"]
+runtime = ["dep:ossm", "dep:modes", "dep:embassy-time", "dep:log"]
 
 [dependencies]
 smart-leds = "0.4"
 ossm = { package = "ossm-core", path = "../../core", optional = true }
-pattern-engine = { path = "../pattern-engine", optional = true }
+modes = { path = "../modes", optional = true }
 embassy-time = { version = "0.5.1", optional = true }
 log = { version = "0.4", optional = true }

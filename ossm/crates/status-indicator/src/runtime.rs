@@ -6,7 +6,7 @@
 
 use embassy_time::{Duration, Instant, Ticker};
 use ossm::{MotionObserver, fault};
-use pattern_engine::PatternObserver;
+use modes::ActivityObserver;
 
 use crate::{
     ColorIndicator, Indicator, PANIC_COLOR, diagnostic,
@@ -31,7 +31,7 @@ pub fn initialize<I: ColorIndicator>(indicator: I) -> Output<I> {
 pub async fn run_status<I: ColorIndicator>(
     mut output: Output<I>,
     motion: MotionObserver,
-    engine: PatternObserver,
+    activity: ActivityObserver,
 ) -> ! {
     let mut ticker = Ticker::every(Duration::from_millis(POLL_INTERVAL_MS));
     let mut next_failure_log = Instant::now() + FAILURE_LOG_INTERVAL;
@@ -45,7 +45,7 @@ pub async fn run_status<I: ColorIndicator>(
             let _ = indicator.set_color(PANIC_COLOR);
             diagnostic::blink(&mut indicator, fault).await;
         }
-        let desired = select(engine.phase(), motion.state().phase);
+        let desired = select(activity.activity(), motion.state().phase);
         if let Err(error) = output.apply(desired) {
             let now = Instant::now();
             if now >= next_failure_log {

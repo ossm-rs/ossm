@@ -3,9 +3,10 @@ use core::ops::Deref;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::pubsub::{self, Subscriber};
 use ossm::{MotionPhase, MotionSender, MotionState};
-use pattern_engine::{InvalidUpdate, PatternEvent, PatternRunner, PatternSender, PatternState};
+use pattern_engine::{EnginePhase, InvalidUpdate, PatternEvent, PatternRunner, PatternSender, PatternState};
 
 use crate::ModeCtx;
+use crate::activity::{Activity, ActivitySlot};
 use crate::input::{InputKind, InputKinds, InputSlot, Received};
 use crate::remote::{Inputs, RemoteId};
 use crate::sealed;
@@ -139,6 +140,29 @@ impl Extract for MotionStatus<'static> {
     }
 }
 
+/// Control of the status light while the mode runs.
+///
+/// The light shows the mode's [`Activity`] together with what the motor
+/// is doing. A mode without this, or one that has stopped, shows
+/// [`Activity::Idle`]. Boot and fault signals override it either way.
+pub struct StatusLight<'a>(&'a ActivitySlot);
+
+impl StatusLight<'_> {
+    pub fn show(&self, activity: Activity) {
+        self.0.set(activity);
+    }
+}
+
+impl sealed::Sealed for StatusLight<'static> {}
+
+impl Extract for StatusLight<'static> {
+    type Out<'a> = StatusLight<'a>;
+
+    fn extract(ctx: &ModeCtx) -> StatusLight<'_> {
+        StatusLight(ctx.activity)
+    }
+}
+
 /// Permission to drive the pattern engine.
 ///
 /// Derefs to [`PatternRunner`]. Running it also needs a [`Motion`].
@@ -156,6 +180,15 @@ impl Patterns<'_> {
     /// Replace the engine's state.
     pub fn set(&self, state: PatternState) {
         self.sender.set(state);
+    }
+    /// Subscribe to the engine's phase changes.
+    ///
+    /// Returns `Err` if all subscriber slots are in use.
+    pub fn subscribe(
+        &self,
+    ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
+    {
+        self.sender.subscribe()
     }
 }
 

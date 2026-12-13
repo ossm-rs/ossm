@@ -871,7 +871,6 @@ dependencies = [
  "ossm",
  "ossm-esp",
  "ossm-esp-build-support",
- "pattern-engine",
  "portable-atomic",
  "static_cell",
  "status-indicator",
@@ -1700,8 +1699,8 @@ version = "0.1.0"
 dependencies = [
  "embassy-time",
  "log",
+ "modes",
  "ossm-core",
- "pattern-engine",
  "smart-leds",
 ]
 

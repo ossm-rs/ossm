@@ -13,6 +13,7 @@ use ossm::{MotionPhase, MotionSender};
 use pattern_engine::{PatternRunner, PatternSender};
 use static_cell::StaticCell;
 
+use crate::activity::{ActivityObserver, ActivitySlot};
 use crate::remote::{Inputs, Remotes};
 use crate::sealed;
 use crate::{Mode, ModeCtx};
@@ -231,6 +232,7 @@ where
             current: Mutex::new(Cell::new(start)),
             leaving: AtomicBool::new(false),
             inputs: Inputs::new(),
+            activity: ActivitySlot::new(),
             patterns,
             registered,
         });
@@ -249,6 +251,7 @@ pub(crate) struct Supervisor<K> {
     /// entered, so `current` is not mistaken for where the machine stays.
     pub(crate) leaving: AtomicBool,
     pub(crate) inputs: Inputs,
+    pub(crate) activity: ActivitySlot,
     /// Owned here so nothing outside the supervisor can command the
     /// engine: modes borrow it through [`Patterns`](crate::Patterns), and
     /// remotes only read engine status through a
@@ -287,6 +290,12 @@ where
     K: Copy + PartialEq + Debug + 'static,
     L: ModeList<K>,
 {
+    /// Read the running mode's [`Activity`](crate::Activity), for the
+    /// status light.
+    pub fn activity_observer(&self) -> ActivityObserver {
+        ActivityObserver(&self.supervisor.activity)
+    }
+
     /// Run the active mode until a different mode is requested, bring
     /// the motor to a safe state, then start the requested mode, for the
     /// rest of the program.
@@ -296,7 +305,13 @@ where
     /// the supervisor makes the motor safe and waits for the next request.
     pub async fn run(self, motion: MotionSender, patterns: PatternRunner) -> ! {
         let supervisor = self.supervisor;
-        let ctx = ModeCtx::new(motion, patterns, &supervisor.patterns, &supervisor.inputs);
+        let ctx = ModeCtx::new(
+            motion,
+            patterns,
+            &supervisor.patterns,
+            &supervisor.inputs,
+            &supervisor.activity,
+        );
         let mut mode = supervisor.current();
 
         loop {

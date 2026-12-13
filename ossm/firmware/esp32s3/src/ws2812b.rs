@@ -7,7 +7,7 @@ use esp_hal::{
 };
 use ossm::motion::MotionObserver;
 use ossm_esp::indicator::ws2812b;
-use pattern_engine::PatternObserver;
+use ossm::platform::ActivityObserver;
 use status_indicator::{policy::Output, runtime};
 
 pub type StatusOutput = Output<ws2812b::Indicator>;
@@ -32,16 +32,16 @@ pub fn start(
     spawner: &Spawner,
     output: Option<StatusOutput>,
     motion: MotionObserver,
-    engine: PatternObserver,
+    activity: ActivityObserver,
 ) {
     if let Some(output) = output {
-        if let Err(error) = spawner.spawn(status_task(output, motion, engine)) {
+        if let Err(error) = spawner.spawn(status_task(output, motion, activity)) {
             log::warn!("Status indicator task could not start: {:?}", error);
         }
     }
 }
 
 #[embassy_executor::task]
-async fn status_task(output: StatusOutput, motion: MotionObserver, engine: PatternObserver) {
-    runtime::run_status(output, motion, engine).await;
+async fn status_task(output: StatusOutput, motion: MotionObserver, activity: ActivityObserver) {
+    runtime::run_status(output, motion, activity).await;
 }

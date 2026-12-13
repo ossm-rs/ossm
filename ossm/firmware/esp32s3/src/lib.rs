@@ -33,9 +33,8 @@ use esp_hal::{
 use esp_rtos::embassy::InterruptExecutor;
 use log::info;
 use ossm::motion::{MechanicalConfig, MotionController, MotionLimits, MotionObserver};
-use ossm::platform::{Fault, Hardware, Platform, RemoteId, Remotes, Scope};
+use ossm::platform::{ActivityObserver, Fault, Hardware, Platform, RemoteId, Remotes, Scope};
 use ossm::{OssmMode, PatternInput};
-use pattern_engine::PatternObserver;
 use static_cell::StaticCell;
 
 extern crate alloc;
@@ -169,8 +168,8 @@ impl Platform for Esp32s3 {
         );
     }
 
-    fn start_indicator(&mut self, motion: MotionObserver, patterns: PatternObserver) {
-        indicator::start(&self.spawner, self.indicator.take(), motion, patterns);
+    fn start_indicator(&mut self, motion: MotionObserver, activity: ActivityObserver) {
+        indicator::start(&self.spawner, self.indicator.take(), motion, activity);
     }
 
     fn start_remotes(&mut self, remotes: Remotes<OssmMode>, limits: &MotionLimits) {

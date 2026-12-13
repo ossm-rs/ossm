@@ -1578,8 +1578,8 @@ version = "0.1.0"
 dependencies = [
  "embassy-time",
  "log",
+ "modes",
  "ossm-core",
- "pattern-engine",
  "smart-leds",
 ]
 

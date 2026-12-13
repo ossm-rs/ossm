@@ -4,10 +4,9 @@ use core::fmt::Debug;
 
 use ossm_core::{Board, MotionController, MotionLimits, MotionObserver};
 
-pub use modes::{RemoteHandle, RemoteId, Remotes, Scope};
+pub use modes::{ActivityObserver, RemoteHandle, RemoteId, Remotes, Scope};
 pub use ossm_core::fault::Fault;
 pub use ossm_core::{build_info, logging};
-pub use pattern_engine::PatternObserver;
 
 /// The hardware a platform set up.
 pub struct Hardware<B> {
@@ -38,7 +37,7 @@ pub trait Platform {
 
     /// Show the machine's state, e.g. on an LED. Started even if
     /// [`init`](Self::init) fails, so the fault can be shown.
-    fn start_indicator(&mut self, motion: MotionObserver, patterns: PatternObserver);
+    fn start_indicator(&mut self, motion: MotionObserver, activity: ActivityObserver);
 
     /// Start the remotes, giving each a handle from `remotes` scoped to
     /// what it may do.
