@@ -212,3 +212,103 @@ impl<'a, 'm, D: DelayNs> MotionBuilder<'a, 'm, D, HasPosition> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Within rounding of `expected`.
+    fn assert_near(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1e-9,
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    fn state(depth: f64, stroke: f64, speed: f64) -> PatternState {
+        PatternState {
+            depth,
+            stroke,
+            speed,
+            sensation: 0.0,
+        }
+    }
+
+    /// Positions are a fraction of the stroke, which ends at `depth`.
+    fn position(state: &PatternState, fraction: f64) -> f64 {
+        compute_command(state, fraction, 1.0, 0.5, None).position
+    }
+
+    #[test]
+    fn the_stroke_ends_at_depth() {
+        let state = state(0.8, 0.5, 1.0);
+        assert_near(position(&state, 0.0), 0.3);
+        assert_near(position(&state, 0.5), 0.55);
+        assert_near(position(&state, 1.0), 0.8);
+    }
+
+    #[test]
+    fn the_stroke_is_capped_at_depth() {
+        // A stroke longer than the depth would start above the shallowest
+        // point, so it is cut to the depth.
+        let state = state(0.3, 0.8, 1.0);
+        assert_near(position(&state, 0.0), 0.0);
+        assert_near(position(&state, 1.0), 0.3);
+    }
+
+    #[test]
+    fn no_stroke_holds_at_depth() {
+        let state = state(0.6, 0.0, 1.0);
+        assert_near(position(&state, 0.0), 0.6);
+        assert_near(position(&state, 1.0), 0.6);
+    }
+
+    #[test]
+    fn positions_never_go_deeper_than_depth_or_above_zero() {
+        let steps = [0.0, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0];
+        for depth in steps {
+            for stroke in steps {
+                for fraction in steps {
+                    let state = state(depth, stroke, 1.0);
+                    let position = position(&state, fraction);
+                    assert!(
+                        (0.0..=depth + 1e-9).contains(&position),
+                        "depth {depth}, stroke {stroke}, fraction {fraction} -> {position}",
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn speed_is_the_state_speed_scaled_by_the_move() {
+        let state = state(0.5, 0.5, 0.8);
+        assert_near(compute_command(&state, 0.0, 1.0, 0.5, None).speed, 0.8);
+        assert_near(compute_command(&state, 0.0, 0.5, 0.5, None).speed, 0.4);
+    }
+
+    #[test]
+    fn a_move_cannot_go_faster_than_the_state_speed() {
+        let state = state(0.5, 0.5, 0.8);
+        assert_near(compute_command(&state, 0.0, 2.0, 0.5, None).speed, 0.8);
+        assert_near(compute_command(&state, 0.0, -1.0, 0.5, None).speed, 0.0);
+    }
+
+    #[test]
+    fn jerk_is_clamped() {
+        let state = state(0.5, 0.5, 1.0);
+        assert_near(compute_command(&state, 0.0, 1.0, 0.3, None).jerk, 0.3);
+        assert_near(compute_command(&state, 0.0, 1.0, 1.5, None).jerk, 1.0);
+        assert_near(compute_command(&state, 0.0, 1.0, -0.5, None).jerk, 0.0);
+    }
+
+    #[test]
+    fn torque_passes_through() {
+        let state = state(0.5, 0.5, 1.0);
+        assert_eq!(compute_command(&state, 0.0, 1.0, 0.5, None).torque, None);
+        assert_eq!(
+            compute_command(&state, 0.0, 1.0, 0.5, Some(0.4)).torque,
+            Some(0.4)
+        );
+    }
+}
