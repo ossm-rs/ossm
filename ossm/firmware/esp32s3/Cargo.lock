@@ -1377,6 +1377,7 @@ dependencies = [
  "embedded-io 0.6.1",
  "esp-hal",
  "esp-hal-smartled",
+ "log",
  "m57aim-motor",
  "ossm-core",
  "rs485-board",

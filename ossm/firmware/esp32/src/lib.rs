@@ -117,6 +117,7 @@ where
         });
 
         ossm::platform::build_info!();
+        ossm_esp::log_clocks();
 
         // About 50% of the 32kB heap is used
         esp_alloc::heap_allocator!(size: 32 * 1024);

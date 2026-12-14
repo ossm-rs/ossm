@@ -1330,6 +1330,7 @@ dependencies = [
  "embedded-io 0.6.1",
  "esp-hal",
  "esp-hal-smartled",
+ "log",
  "m57aim-motor",
  "nb 1.1.0",
  "ossm-core",

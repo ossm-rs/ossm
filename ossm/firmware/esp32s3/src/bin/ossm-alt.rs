@@ -10,7 +10,7 @@ static SUPERVISOR: SupervisorCell<OssmMode> = SupervisorCell::new();
 
 #[esp_rtos::main]
 async fn main(spawner: embassy_executor::Spawner) {
-    let p = esp_hal::init(esp_hal::Config::default());
+    let p = esp_hal::init(ossm_esp::hal_config());
 
     let rmt = esp_hal::rmt::Rmt::new(p.RMT, esp_hal::time::Rate::from_mhz(80))
         .expect("Failed to initialize RMT");
