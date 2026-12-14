@@ -10,7 +10,7 @@ mod sender;
 mod util;
 
 pub use engine::{EnginePhase, PatternEngine};
-pub use input::{PatternEvent, PatternState, PatternUpdate, SharedPatternState};
+pub use input::{InvalidUpdate, PatternEvent, PatternState, PatternUpdate, SharedPatternState};
 pub use observer::PatternObserver;
 pub use pattern::{Pattern, PatternCtx};
 pub use runner::PatternRunner;

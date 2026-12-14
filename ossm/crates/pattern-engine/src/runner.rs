@@ -1,9 +1,10 @@
 use core::sync::atomic::Ordering;
 
 use embassy_futures::select::{self, Either};
+use embassy_time::Timer;
 use embedded_hal_async::delay::DelayNs;
 use log::info;
-use ossm::{MotionSender, StateResponse};
+use ossm::{MotionPhase, MotionSender, StateResponse};
 
 use crate::AnyPattern;
 use crate::engine::{EnginePhase, PatternEngine};
@@ -35,8 +36,11 @@ impl RunnerState {
 /// Produced by [`PatternEngine::split`](crate::PatternEngine::split).
 /// Drives the engine's main loop via [`run`](Self::run). The loop
 /// only returns if the host future is dropped (e.g. a mode switch),
-/// at which point the runner is free for another `run` call - each
-/// call starts fresh from the engine's current state.
+/// at which point the runner is free for another `run` call. Each
+/// call starts fresh: events queued while no run was active are
+/// discarded, speed is reset to zero, and the engine reports
+/// [`EnginePhase::Idle`] both on entry and once the run's future is
+/// dropped.
 ///
 /// The runner carries no state of its own; "currently running" is a
 /// property of the in-flight future, not the type. Spawning two
@@ -67,6 +71,18 @@ impl PatternRunner {
         let engine = self.engine;
         let pattern_state = &engine.state;
         let mut state = RunnerState::Idle;
+
+        // Events sent while no run was active (e.g. a remote pressing
+        // play during another mode) must not replay when this run starts.
+        while engine.events.try_receive().is_ok() {}
+        // Never resume at a speed set before this run, however it started.
+        pattern_state.sender().send_modify(|opt| {
+            if let Some(state) = opt {
+                state.speed = 0.0;
+            }
+        });
+        store_and_publish(engine, EnginePhase::Idle);
+        let _idle_on_drop = IdleOnDrop(engine);
 
         loop {
             match state {
@@ -117,10 +133,16 @@ impl PatternRunner {
                     let mut ctx = PatternCtx::new(motion, pattern_state, delay.clone());
                     let pattern_fut = core::pin::pin!(patterns[idx].run(&mut ctx));
                     let mut pattern_fut = pattern_fut;
+                    // While paused the pattern is not polled, so it issues no
+                    // moves, whether or not the motor was mid-move.
+                    let mut paused = false;
 
                     loop {
-                        let result =
-                            select::select(pattern_fut.as_mut(), next_event(engine)).await;
+                        let result = if paused {
+                            Either::Second(next_event(engine).await)
+                        } else {
+                            select::select(pattern_fut.as_mut(), next_event(engine)).await
+                        };
 
                         match result {
                             Either::First(_result) => {
@@ -131,29 +153,43 @@ impl PatternRunner {
                                 break;
                             }
                             Either::Second(event) => match event {
-                                PatternEvent::Pause => {
-                                    if motion.pause().await != StateResponse::Completed {
+                                PatternEvent::Pause if !paused => {
+                                    if !pause_motion(motion).await {
                                         log::error!("Pause failed, stopping engine");
                                         state = RunnerState::Idle;
                                         store_and_publish(engine, EnginePhase::Idle);
                                         break;
                                     }
+                                    paused = true;
                                     store_and_publish(engine, EnginePhase::Paused(idx));
                                 }
-                                PatternEvent::Resume => {
-                                    if motion.resume().await != StateResponse::Completed {
+                                PatternEvent::Resume if paused => {
+                                    if !resume_motion(motion).await {
                                         log::error!("Resume failed, stopping engine");
                                         state = RunnerState::Idle;
                                         store_and_publish(engine, EnginePhase::Idle);
                                         break;
                                     }
+                                    paused = false;
                                     store_and_publish(engine, EnginePhase::Playing(idx));
                                 }
-                                PatternEvent::Play(i) if i == idx => {}
+                                // Playing means moving: resume first if paused.
                                 PatternEvent::Play(new_idx) if new_idx < N => {
-                                    state = RunnerState::Playing(new_idx);
-                                    store_and_publish(engine, EnginePhase::Playing(new_idx));
-                                    break;
+                                    if paused {
+                                        if !resume_motion(motion).await {
+                                            log::error!("Resume failed, stopping engine");
+                                            state = RunnerState::Idle;
+                                            store_and_publish(engine, EnginePhase::Idle);
+                                            break;
+                                        }
+                                        paused = false;
+                                        store_and_publish(engine, EnginePhase::Playing(idx));
+                                    }
+                                    if new_idx != idx {
+                                        state = RunnerState::Playing(new_idx);
+                                        store_and_publish(engine, EnginePhase::Playing(new_idx));
+                                        break;
+                                    }
                                 }
                                 PatternEvent::Stop => {
                                     if motion.disable().await == StateResponse::Fault {
@@ -170,6 +206,34 @@ impl PatternRunner {
                 }
             }
         }
+    }
+}
+
+/// Decelerate the motor if it is mid-move. Between moves there is nothing
+/// to stop, which the controller reports as an invalid transition; only a
+/// fault counts as failure.
+async fn pause_motion(motion: &MotionSender) -> bool {
+    motion.state().phase != MotionPhase::Moving
+        || motion.pause().await != StateResponse::Fault
+}
+
+/// Resume a move that [`pause_motion`] stopped, if there is one. Waits out
+/// a deceleration still in progress so the move isn't left paused.
+async fn resume_motion(motion: &MotionSender) -> bool {
+    while motion.state().phase == MotionPhase::Stopping {
+        Timer::after_millis(10).await;
+    }
+    motion.state().phase != MotionPhase::Paused
+        || motion.resume().await != StateResponse::Fault
+}
+
+/// Publishes [`EnginePhase::Idle`] when a run's future is dropped, so
+/// observers don't keep reporting a pattern that is no longer driven.
+struct IdleOnDrop(&'static PatternEngine);
+
+impl Drop for IdleOnDrop {
+    fn drop(&mut self) {
+        store_and_publish(self.0, EnginePhase::Idle);
     }
 }
 

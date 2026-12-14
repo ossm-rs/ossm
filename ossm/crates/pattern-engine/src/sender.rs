@@ -1,10 +1,11 @@
+use core::cell::Cell;
 use core::sync::atomic::Ordering;
 
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::pubsub::{self, Subscriber};
 
 use crate::engine::{EnginePhase, PatternEngine};
-use crate::input::{PatternEvent, PatternState, PatternUpdate};
+use crate::input::{InvalidUpdate, PatternEvent, PatternState, PatternUpdate};
 
 /// Sender half of the pattern engine.
 ///
@@ -32,12 +33,19 @@ impl PatternSender {
     }
 
     /// Apply one update, clamped to its range.
-    pub fn update(&self, update: PatternUpdate) {
-        self.engine.state.sender().send_modify(|state| {
-            if let Some(state) = state {
-                state.apply(update);
-            }
-        });
+    pub fn update(&self, update: PatternUpdate) -> Result<(), InvalidUpdate> {
+        let result = Cell::new(Ok(()));
+        self.engine
+            .state
+            .sender()
+            .send_if_modified(|state| match state {
+                Some(state) => {
+                    result.set(state.apply(update));
+                    result.get().is_ok()
+                }
+                None => false,
+            });
+        result.get()
     }
 
     /// Replace the whole state at once. Wakes the running pattern only if
