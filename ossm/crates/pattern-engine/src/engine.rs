@@ -68,11 +68,9 @@ pub(crate) type PhaseChannel = PubSubChannel<CriticalSectionRawMutex, EnginePhas
 /// Root container for a pattern engine.
 ///
 /// Carries the event channel, shared pattern state, and phase pubsub
-/// that the three capability handles project from. `PatternEngine` is
-/// instantiated once in static storage and immediately consumed by
-/// [`split`](Self::split). After split returns, nothing in the program
-/// holds an `&PatternEngine`: the three named capabilities cover every
-/// role.
+/// that the three capability handles project from. Whoever owns the
+/// engine [`split`](Self::split)s it; the handles borrow it, so they
+/// can't outlive it, and while they exist nothing else can reach it.
 pub struct PatternEngine {
     pub(crate) events: EventChannel,
     pub(crate) phase: AtomicU16,
@@ -92,17 +90,15 @@ impl PatternEngine {
 
     /// Split into the three pattern-engine capabilities.
     ///
-    /// Consumes a unique `&'static mut Self`, so it can be called at
-    /// most once: nothing in the program can produce a second
-    /// `&'static mut PatternEngine`. The expected boot shape is
-    /// `StaticCell::init(PatternEngine::new()).split()`.
+    /// Borrows the engine mutably, so there is only one set of handles at
+    /// a time.
     ///
     /// - [`PatternRunner`] is the driver capability, consumed by
     ///   [`run`](PatternRunner::run) to start the engine loop.
     /// - [`PatternObserver`] is the read-only handle for phase, state,
     ///   and subscriptions.
     /// - [`PatternSender`] sends events and updates the state.
-    pub fn split(&'static mut self) -> (PatternRunner, PatternObserver, PatternSender) {
+    pub fn split(&mut self) -> (PatternRunner<'_>, PatternObserver<'_>, PatternSender<'_>) {
         (
             PatternRunner::new(self),
             PatternObserver::new(self),

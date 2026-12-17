@@ -24,8 +24,8 @@ static MECHANICAL: MechanicalConfig = MechanicalConfig {
 #[wasm_bindgen]
 pub struct Simulator {
     motion_observer: MotionObserver,
-    pattern_observer: PatternObserver,
-    patterns: PatternSender,
+    pattern_observer: PatternObserver<'static>,
+    patterns: PatternSender<'static>,
 }
 
 #[wasm_bindgen]

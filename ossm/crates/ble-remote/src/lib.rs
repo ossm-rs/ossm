@@ -17,7 +17,10 @@ use embassy_time::{Duration, Ticker, Timer};
 use esp_radio::ble::controller::BleConnector;
 use heapless::String;
 use log::{debug, error, info, warn};
-use modes::{ModeKey, OssmMode, Rejected, RemoteHandle, Status};
+use modes::{
+    ModeKey, OssmMode, PatternStatus, Rejected, RemoteHandle, pattern_status,
+    subscribe_pattern_phase,
+};
 use pattern_engine::{EnginePhase, PatternEvent, PatternUpdate, pattern_description, pattern_list};
 use static_cell::StaticCell;
 use trouble_host::prelude::*;
@@ -192,7 +195,7 @@ pub async fn ble_events_task(
                     .expect("Could not transform connection into GATT connection");
 
                 let events = gatt_events_task(&server, &gatt_connection, remote);
-                let notify = state_notifications(&server, &gatt_connection, remote);
+                let notify = state_notifications(&server, &gatt_connection);
 
                 match select(events, notify).await {
                     Either::First(res) => {
@@ -243,7 +246,7 @@ async fn gatt_events_task<P: PacketPool>(
                 match &event {
                     GattEvent::Read(event) => {
                         if event.handle() == server.ossm_service.current_state.handle {
-                            let state_json = state_to_json(&remote.status());
+                            let state_json = state_to_json(&pattern_status());
                             debug!("Read State: {}", state_json);
                             server.set(&server.ossm_service.current_state, &state_json)?;
                         }
@@ -341,19 +344,16 @@ async fn advertise<'values, 'server, C: Controller>(
 async fn state_notifications<P: PacketPool>(
     server: &Server<'_>,
     connection: &GattConnection<'_, '_, P>,
-    remote: &'static Remote,
 ) -> Result<(), Error> {
-    let mut sub = remote
-        .subscribe_engine()
-        .expect("No state subscriber slots available");
+    let mut sub = subscribe_pattern_phase().expect("No state subscriber slots available");
     let mut heartbeat = Ticker::every(Duration::from_secs(1));
-    let mut old_status: Option<Status<OssmMode>> = None;
+    let mut old_status: Option<PatternStatus> = None;
     loop {
-        // Engine transitions wake us early; mode changes that don't touch
-        // the engine show up on the heartbeat.
+        // Phase changes wake us early; changed values show up on the
+        // heartbeat.
         select(sub.next_message_pure(), heartbeat.next()).await;
 
-        let status = remote.status();
+        let status = pattern_status();
         if old_status != Some(status) {
             let state_json = state_to_json(&status);
             debug!("Notify State: {}", state_json);
@@ -367,9 +367,9 @@ async fn state_notifications<P: PacketPool>(
     }
 }
 
-fn state_to_json(status: &Status<OssmMode>) -> String<MAX_STATE_LENGTH> {
-    let state = status.engine;
-    let pattern = &status.pattern;
+fn state_to_json(status: &PatternStatus) -> String<MAX_STATE_LENGTH> {
+    let state = status.phase;
+    let pattern = &status.state;
     let pattern_name = match state {
         EnginePhase::Playing(idx) | EnginePhase::Paused(idx) => pattern_list()
             .get(idx)
@@ -489,7 +489,7 @@ fn parse_command(command: &str) -> Option<BleCommand> {
 
 /// Returns whether to reply `ok:`.
 async fn apply_command(command: BleCommand, remote: &'static Remote) -> bool {
-    let mode = remote.status().mode;
+    let mode = remote.mode();
     match command {
         BleCommand::StartPatterns => start_patterns(remote).await,
         BleCommand::Menu => match mode {
@@ -534,7 +534,7 @@ async fn start_patterns(remote: &'static Remote) -> bool {
     if remote.switch(OssmMode::Patterns).await.is_err() {
         return false;
     }
-    match remote.status().engine {
+    match pattern_status().phase {
         EnginePhase::Playing(_) | EnginePhase::Paused(_) | EnginePhase::Homing => true,
         EnginePhase::Idle | EnginePhase::Ready => {
             let idx = LAST_PATTERN.load(Ordering::Relaxed);

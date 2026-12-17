@@ -3,7 +3,7 @@ use core::ops::Deref;
 use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
 use embassy_sync::pubsub::{self, Subscriber};
 use ossm::{MotionPhase, MotionSender, MotionState};
-use pattern_engine::{EnginePhase, InvalidUpdate, PatternEvent, PatternRunner, PatternSender, PatternState};
+use pattern_engine::InvalidUpdate;
 
 use crate::ModeCtx;
 use crate::activity::{Activity, ActivitySlot};
@@ -160,56 +160,6 @@ impl Extract for StatusLight<'static> {
 
     fn extract(ctx: &ModeCtx) -> StatusLight<'_> {
         StatusLight(ctx.activity)
-    }
-}
-
-/// Permission to drive the pattern engine.
-///
-/// Derefs to [`PatternRunner`]. Running it also needs a [`Motion`].
-pub struct Patterns<'a> {
-    runner: &'a PatternRunner,
-    sender: &'a PatternSender,
-}
-
-impl Patterns<'_> {
-    /// Send a playback event to the running engine.
-    pub fn send(&self, event: PatternEvent) {
-        self.sender.send(event);
-    }
-
-    /// Replace the engine's state.
-    pub fn set(&self, state: PatternState) {
-        self.sender.set(state);
-    }
-    /// Subscribe to the engine's phase changes.
-    ///
-    /// Returns `Err` if all subscriber slots are in use.
-    pub fn subscribe(
-        &self,
-    ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
-    {
-        self.sender.subscribe()
-    }
-}
-
-impl Deref for Patterns<'_> {
-    type Target = PatternRunner;
-
-    fn deref(&self) -> &PatternRunner {
-        self.runner
-    }
-}
-
-impl sealed::Sealed for Patterns<'static> {}
-
-impl Extract for Patterns<'static> {
-    type Out<'a> = Patterns<'a>;
-
-    fn extract(ctx: &ModeCtx) -> Patterns<'_> {
-        Patterns {
-            runner: &ctx.patterns,
-            sender: ctx.pattern_sender,
-        }
     }
 }
 

@@ -18,12 +18,12 @@ use crate::input::{InvalidUpdate, PatternEvent, PatternState, PatternUpdate};
 ///
 /// Produced by [`PatternEngine::split`](crate::PatternEngine::split).
 /// Not [`Clone`] and not publicly constructible.
-pub struct PatternSender {
-    engine: &'static PatternEngine,
+pub struct PatternSender<'a> {
+    engine: &'a PatternEngine,
 }
 
-impl PatternSender {
-    pub(crate) fn new(engine: &'static PatternEngine) -> Self {
+impl<'a> PatternSender<'a> {
+    pub(crate) fn new(engine: &'a PatternEngine) -> Self {
         Self { engine }
     }
 
@@ -77,7 +77,7 @@ impl PatternSender {
     /// Returns `Err` if all subscriber slots are in use.
     pub fn subscribe(
         &self,
-    ) -> Result<Subscriber<'static, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
+    ) -> Result<Subscriber<'a, CriticalSectionRawMutex, EnginePhase, 1, 8, 0>, pubsub::Error>
     {
         self.engine.phase_channel.subscriber()
     }
