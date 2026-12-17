@@ -3,7 +3,7 @@
 use embassy_executor::Spawner;
 use ossm::motion::MotionObserver;
 use ossm_esp::indicator::led;
-use pattern_engine::PatternObserver;
+use ossm::platform::ActivityObserver;
 use status_indicator::runtime;
 
 pub fn build(config: Option<led::Config<'static>>) -> Option<led::Indicator> {
@@ -14,7 +14,7 @@ pub fn start(
     spawner: &Spawner,
     led: Option<led::Indicator>,
     _motion: MotionObserver,
-    _engine: PatternObserver,
+    _activity: ActivityObserver,
 ) {
     if let Some(led) = led {
         if let Err(error) = spawner.spawn(diagnostic_task(led)) {

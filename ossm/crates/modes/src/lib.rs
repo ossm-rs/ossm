@@ -1,5 +1,6 @@
 #![no_std]
 
+mod activity;
 mod ctx;
 mod extract;
 mod input;
@@ -11,8 +12,10 @@ mod supervisor;
 
 use ctx::ModeCtx;
 
+pub use activity::{Activity, ActivityObserver};
 pub use extract::{
-    Extract, Input, LostEvent, Motion, MotionStatus, Patterns, RemoteLost, Subscriptions,
+    Extract, Input, LostEvent, Motion, MotionStatus, Patterns, RemoteLost, StatusLight,
+    Subscriptions,
 };
 pub use input::{InputKind, InputKinds, Message, PatternInput, Received};
 pub use mode::Mode;

@@ -1,8 +1,8 @@
-use embassy_futures::select::select3;
+use embassy_futures::select::select4;
 use embassy_time::Delay;
-use pattern_engine::{AnyPattern, PatternEvent, PatternUpdate};
+use pattern_engine::{AnyPattern, EnginePhase, PatternEvent, PatternUpdate};
 
-use crate::{Input, Motion, PatternInput, Patterns, Received, RemoteLost};
+use crate::{Activity, Input, Motion, PatternInput, Patterns, Received, RemoteLost, StatusLight};
 
 /// Keys for the modes OSSM firmware registers, besides the built-in
 /// [`Idle`](crate::ModeKey::Idle).
@@ -18,7 +18,11 @@ pub async fn patterns(
     engine: Patterns<'_>,
     remote_input: Input<'_, PatternInput>,
     remote_lost: RemoteLost<'_>,
+    status_light: StatusLight<'_>,
 ) {
+    let mut engine_phases = engine
+        .subscribe()
+        .expect("No engine phase subscriber slots available");
     let forward_remote_input = async {
         loop {
             match remote_input.next().await {
@@ -45,10 +49,27 @@ pub async fn patterns(
             lost.handled();
         }
     };
-    select3(
+    let show_engine_phase = async {
+        loop {
+            let phase = engine_phases.next_message_pure().await;
+            status_light.show(activity_for(phase));
+        }
+    };
+    select4(
         engine.run(&motion, AnyPattern::all_builtin(), Delay),
         forward_remote_input,
         pause_on_remote_lost,
+        show_engine_phase,
     )
     .await;
+}
+
+fn activity_for(phase: EnginePhase) -> Activity {
+    match phase {
+        EnginePhase::Idle => Activity::Idle,
+        EnginePhase::Homing => Activity::Preparing,
+        EnginePhase::Ready => Activity::Ready,
+        EnginePhase::Playing(_) => Activity::Running,
+        EnginePhase::Paused(_) => Activity::Paused,
+    }
 }

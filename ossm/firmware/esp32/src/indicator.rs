@@ -17,7 +17,7 @@ pub use disabled::{Config, Output, build, start};
 mod disabled {
     use embassy_executor::Spawner;
     use ossm::motion::MotionObserver;
-    use pattern_engine::PatternObserver;
+    use ossm::platform::ActivityObserver;
 
     // No value can populate Some when indicator hardware support is absent.
     pub type Config = core::convert::Infallible;
@@ -33,7 +33,7 @@ mod disabled {
         _spawner: &Spawner,
         _output: Option<Config>,
         _motion: MotionObserver,
-        _engine: PatternObserver,
+        _activity: ActivityObserver,
     ) {
     }
 }

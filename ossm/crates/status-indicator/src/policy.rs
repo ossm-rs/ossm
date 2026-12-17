@@ -1,8 +1,8 @@
 //! Steady status policy, independent of indicator hardware and scheduling.
 
 use crate::{ColorIndicator, RGB8};
+use modes::Activity;
 use ossm::MotionPhase;
-use pattern_engine::EnginePhase;
 use smart_leds::brightness;
 
 pub const POLL_INTERVAL_MS: u64 = 50;
@@ -19,9 +19,9 @@ pub const YELLOW: RGB8 = RGB8::new(255, 255, 0);
 pub enum Status {
     Booting,
     Idle,
-    Homing,
+    Preparing,
     Stopping,
-    Playing,
+    Running,
     Paused,
     Ready,
 }
@@ -31,9 +31,9 @@ pub fn color(status: Status) -> RGB8 {
     let rgb = match status {
         Status::Booting => DIM_WHITE,
         Status::Idle => BLUE,
-        Status::Homing => PURPLE,
+        Status::Preparing => PURPLE,
         Status::Stopping => ORANGE,
-        Status::Playing | Status::Ready => GREEN,
+        Status::Running | Status::Ready => GREEN,
         Status::Paused => YELLOW,
     };
     brightness([rgb].into_iter(), MAX_BRIGHTNESS)
@@ -41,17 +41,18 @@ pub fn color(status: Status) -> RGB8 {
         .unwrap()
 }
 
-/// Resolve independently sampled observers in priority order. Engine playing
-/// covers pattern delays and zero-speed holds even when motion is stationary.
-pub fn select(engine: EnginePhase, motion: MotionPhase) -> Status {
-    match (engine, motion) {
-        (EnginePhase::Homing, _) => Status::Homing,
+/// Resolve independently sampled observers in priority order. A mode that
+/// is running covers pattern delays and zero-speed holds even when motion
+/// is stationary.
+pub fn select(activity: Activity, motion: MotionPhase) -> Status {
+    match (activity, motion) {
+        (Activity::Preparing, _) => Status::Preparing,
         (_, MotionPhase::Disabled | MotionPhase::Enabled) => Status::Idle,
         (_, MotionPhase::Stopping) => Status::Stopping,
-        (_, MotionPhase::Moving) | (EnginePhase::Playing(_), _) => Status::Playing,
-        (EnginePhase::Paused(_), _) | (_, MotionPhase::Paused) => Status::Paused,
-        (EnginePhase::Ready, _) => Status::Ready,
-        (EnginePhase::Idle, MotionPhase::Ready) => Status::Idle,
+        (_, MotionPhase::Moving) | (Activity::Running, _) => Status::Running,
+        (Activity::Paused, _) | (_, MotionPhase::Paused) => Status::Paused,
+        (Activity::Ready, _) => Status::Ready,
+        (Activity::Idle, MotionPhase::Ready) => Status::Idle,
     }
 }
 
