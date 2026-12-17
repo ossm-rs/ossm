@@ -111,6 +111,7 @@ impl Platform for Esp32s3 {
         });
 
         ossm::platform::build_info!();
+        ossm_esp::log_clocks();
 
         esp_alloc::heap_allocator!(size: 128 * 1024);
 

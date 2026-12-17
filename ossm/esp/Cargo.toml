@@ -26,6 +26,7 @@ ossm = { package = "ossm-core", path = "../core" }
 esp-hal = { version = "~1.0", default-features = false, features = ["unstable"] }
 embedded-io = "0.6.1"
 embassy-time = "0.5.1"
+log = "0.4"
 critical-section = "1.2"
 
 # motor-rs485
