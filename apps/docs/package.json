@@ -11,7 +11,7 @@
     "start": "next start"
   },
   "dependencies": {
-    "next": "^15.5.29",
+    "next": "^16.5.3",
     "nextra": "^4.6.0",
     "nextra-theme-docs": "^4.6.0",
     "react": "^19.0.0",
